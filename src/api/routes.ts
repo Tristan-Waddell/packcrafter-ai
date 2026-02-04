@@ -25,10 +25,19 @@ const GenerateRequestSchema = z.object({
 
 // Health check endpoint (public)
 router.get('/health', (_req: Request, res: Response) => {
+  // Import server start time from index
+  const { serverStartTime } = require('../index');
+  const uptimeMs = Date.now() - serverStartTime;
+
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
     version: '1.0.0',
+    uptime: {
+      ms: uptimeMs,
+      seconds: Math.floor(uptimeMs / 1000),
+      minutes: Math.floor(uptimeMs / 60000),
+    },
   });
 });
 
@@ -216,7 +225,19 @@ router.get('/download/:filename', requireAuth, async (req: Request, res: Respons
   }
 
   console.log(`[API] Download: user ${userId} downloading ${filename}`);
-  res.download(filePath);
+
+  // Explicitly set the filename to avoid Content-Disposition issues
+  res.download(filePath, filename, (err) => {
+    if (err) {
+      console.error(`[API] Download error for ${filename}:`, err);
+      if (!res.headersSent) {
+        res.status(500).json({
+          success: false,
+          error: 'Download failed',
+        });
+      }
+    }
+  });
 });
 
 // List available Minecraft versions (public helper endpoint)

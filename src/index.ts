@@ -1,28 +1,53 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import path from 'path';
 import fs from 'fs';
+import { env } from './env';
 import apiRoutes from './api/routes';
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-const nodeEnv = (process.env.NODE_ENV || 'production').toLowerCase();
-const isProduction = nodeEnv === 'production';
+const PORT = parseInt(env.PORT, 10);
+const isProduction = env.NODE_ENV === 'production';
+
+// Track server start time for health checks
+const serverStartTime = Date.now();
+export { serverStartTime };
 
 if (isProduction) {
   app.set('trust proxy', 1);
 }
 
+// Security headers with Helmet
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          'https://cdn.jsdelivr.net', // Supabase SDK & Particles.js
+        ],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'", 'https://*.supabase.co'], // Allow Supabase API calls
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+  })
+);
+
 // CORS configuration
-const allowedOrigins = (process.env.ALLOWED_ORIGIN || '')
+const allowedOrigins = (env.ALLOWED_ORIGIN || '')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
 const corsOptions = {
-  origin: isProduction ? allowedOrigins : true, // Allow all origins in development
+  origin: isProduction && allowedOrigins.length > 0 ? allowedOrigins : true,
   credentials: true,
 };
 app.use(cors(corsOptions));
@@ -64,6 +89,9 @@ app.use(
     _next: express.NextFunction
   ) => {
     console.error('[Server] Unhandled error:', err);
+    if (!isProduction) {
+      console.error('[Server] Stack trace:', err.stack);
+    }
     res.status(500).json({
       success: false,
       error: 'Internal server error',
@@ -71,39 +99,21 @@ app.use(
   }
 );
 
-// Startup validation
-function validateEnvironment(): void {
-  const required = [
-    'ANTHROPIC_API_KEY',
-    'SUPABASE_URL',
-    'SUPABASE_ANON_KEY',
-    'SUPABASE_SERVICE_ROLE_KEY',
-  ];
-  if (isProduction) {
-    required.push('ALLOWED_ORIGIN');
-  }
-  const missing = required.filter((key) => !process.env[key]);
-
-  if (missing.length > 0) {
-    console.error(`[Server] Missing required environment variables: ${missing.join(', ')}`);
-    console.error('[Server] Copy .env.example to .env and fill in the values');
-    process.exit(1);
-  }
-}
-
-// Start server
-validateEnvironment();
-
-app.listen(PORT, () => {
+// Start server - bind to 0.0.0.0 for Render
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`
 ==============================================================
  PackCrafter AI v1.0.0
 ==============================================================
- Server running at: http://localhost:${PORT}
- API endpoint:      http://localhost:${PORT}/api/generate
+ Status:            Server started successfully
+ Environment:       ${env.NODE_ENV}
+ Port:              ${PORT}
+ Host:              0.0.0.0 (all interfaces)
+ Base URL:          http://localhost:${PORT}
+ API:               http://localhost:${PORT}/api
  Health check:      http://localhost:${PORT}/api/health
- Auth:              Supabase (Bearer token)
- Environment:       ${nodeEnv}
+ Auth:              Supabase (Bearer token required)
+ CORS:              ${isProduction ? `Restricted to: ${allowedOrigins.join(', ') || 'Not configured'}` : 'All origins (dev mode)'}
 ==============================================================
   `);
 });

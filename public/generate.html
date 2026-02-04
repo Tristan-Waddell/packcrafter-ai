@@ -553,17 +553,21 @@
         function startProgressSimulation() {
             resetProgressSteps();
 
-            // Step 1 -> Step 2 after ~3 seconds
+            // More realistic timings based on actual API duration
+            // Step 1: Building candidate pool (10-20s)
             progressTimers.push(setTimeout(() => {
                 completeStep(elements.stepCandidates);
                 activateStep(elements.stepAi);
-            }, 3000));
+            }, 12000));
 
-            // Step 2 -> Step 3 after ~10 seconds total
+            // Step 2: AI mod selection (20-30s total)
             progressTimers.push(setTimeout(() => {
                 completeStep(elements.stepAi);
                 activateStep(elements.stepCompile);
-            }, 10000));
+            }, 28000));
+
+            // Step 3 will complete when API responds
+            // Typically completes in 40-60 seconds total
         }
 
         function activateStep(stepElement) {
@@ -653,9 +657,15 @@
                 const contentDisposition = response.headers.get('Content-Disposition');
                 let filename = 'modpack.mrpack';
                 if (contentDisposition) {
-                    const match = contentDisposition.match(/filename="?(.+)"?/);
-                    if (match) {
-                        filename = match[1];
+                    // Parse filename from Content-Disposition header
+                    // Handles: filename="pack.mrpack" or filename=pack.mrpack
+                    const quotedMatch = contentDisposition.match(/filename="([^"]+)"/);
+                    const unquotedMatch = contentDisposition.match(/filename=([^;]+)/);
+
+                    if (quotedMatch && quotedMatch[1]) {
+                        filename = quotedMatch[1].trim();
+                    } else if (unquotedMatch && unquotedMatch[1]) {
+                        filename = unquotedMatch[1].trim();
                     }
                 }
 
