@@ -3,16 +3,26 @@ import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import path from 'path';
+import fs from 'fs';
 import apiRoutes from './api/routes';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const nodeEnv = (process.env.NODE_ENV || 'production').toLowerCase();
+const isProduction = nodeEnv === 'production';
+
+if (isProduction) {
+  app.set('trust proxy', 1);
+}
 
 // CORS configuration
+const allowedOrigins = (process.env.ALLOWED_ORIGIN || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const corsOptions = {
-  origin: process.env.NODE_ENV === 'production'
-    ? process.env.ALLOWED_ORIGIN || false
-    : true, // Allow all origins in development
+  origin: isProduction ? allowedOrigins : true, // Allow all origins in development
   credentials: true,
 };
 app.use(cors(corsOptions));
@@ -30,14 +40,19 @@ const limiter = rateLimit({
 app.use('/api', limiter);
 
 // Serve static files from public directory
-app.use(express.static(path.join(__dirname, '..', 'public')));
+const publicRootCandidate = path.resolve(__dirname, '..', 'public');
+const publicRoot = fs.existsSync(publicRootCandidate)
+  ? publicRootCandidate
+  : path.resolve(__dirname, '..', '..', 'public');
+
+app.use(express.static(publicRoot));
 
 // API routes
 app.use('/api', apiRoutes);
 
 // Root route serves the frontend
 app.get('/', (_req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
+  res.sendFile(path.join(publicRoot, 'index.html'));
 });
 
 // Error handling middleware
@@ -64,6 +79,9 @@ function validateEnvironment(): void {
     'SUPABASE_ANON_KEY',
     'SUPABASE_SERVICE_ROLE_KEY',
   ];
+  if (isProduction) {
+    required.push('ALLOWED_ORIGIN');
+  }
   const missing = required.filter((key) => !process.env[key]);
 
   if (missing.length > 0) {
@@ -78,14 +96,15 @@ validateEnvironment();
 
 app.listen(PORT, () => {
   console.log(`
-╔═══════════════════════════════════════════════════════════╗
-║                   PackCrafter AI v1.0.0                   ║
-╠═══════════════════════════════════════════════════════════╣
-║  Server running at: http://localhost:${PORT}                 ║
-║  API endpoint:      http://localhost:${PORT}/api/generate    ║
-║  Health check:      http://localhost:${PORT}/api/health      ║
-║  Auth:              Supabase (Bearer token)               ║
-╚═══════════════════════════════════════════════════════════╝
+==============================================================
+ PackCrafter AI v1.0.0
+==============================================================
+ Server running at: http://localhost:${PORT}
+ API endpoint:      http://localhost:${PORT}/api/generate
+ Health check:      http://localhost:${PORT}/api/health
+ Auth:              Supabase (Bearer token)
+ Environment:       ${nodeEnv}
+==============================================================
   `);
 });
 
