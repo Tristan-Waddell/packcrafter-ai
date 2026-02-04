@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generate Modpack - packcrafter.ai</title>
+    <link rel="icon" type="image/x-icon" href="/assets/logos/packcrafter_ai_128x.png">
+    <meta name="description" content="Generate custom Minecraft modpacks with AI">
+    <link rel="stylesheet" href="style.css">
+    <!-- Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+    <!-- Background Grid -->
+    <div class="bg-grid"></div>
+    <div id="particles-js" aria-hidden="true"></div>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="container nav-content">
+            <a href="/" class="logo">packcrafter<span style="color: #22c55e;">.ai</span></a>
+            <div class="nav-center">
+                <a href="/about.html" class="nav-link">About</a>
+                <a href="/install.html" class="nav-link">Install</a>
+                <a href="/faq.html" class="nav-link">FAQ</a>
+            </div>
+            <div class="nav-links auth-loading" id="nav-auth">
+                <a href="/login.html" class="btn-login">Login</a>
+                <a href="/signup.html" class="btn-signup">Sign Up</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content with Sidebar -->
+    <section style="padding-top: 100px; padding-bottom: 4rem;">
+        <div class="container">
+            <div class="portal-layout">
+                <!-- Sidebar -->
+                <aside class="portal-sidebar">
+                    <h3 class="sidebar-title">Select Game</h3>
+                    <div class="sidebar-games">
+                        <a href="/generate.html" class="sidebar-game active">
+                            <img src="assets/logos/minecraft.png" alt="Minecraft" class="sidebar-game-icon">
+                            <span class="sidebar-game-name">Minecraft Java</span>
+                        </a>
+                        <div class="sidebar-game disabled">
+                            <img src="assets/logos/hytale.png" alt="Hytale" class="sidebar-game-icon">
+                            <span class="sidebar-game-name">Hytale</span>
+                            <span class="sidebar-game-badge">Coming Soon</span>
+                        </div>
+                        <div class="sidebar-game disabled">
+                            <img src="assets/logos/stardew-valley.png" alt="Stardew Valley" class="sidebar-game-icon">
+                            <span class="sidebar-game-name">Stardew Valley</span>
+                            <span class="sidebar-game-badge">Coming Soon</span>
+                        </div>
+                        <div class="sidebar-game disabled">
+                            <img src="assets/logos/terraria.png" alt="Terraria" class="sidebar-game-icon">
+                            <span class="sidebar-game-name">Terraria</span>
+                            <span class="sidebar-game-badge">Coming Soon</span>
+                        </div>
+                        <div class="sidebar-game disabled">
+                            <img src="assets/logos/valheim.png" alt="Valheim" class="sidebar-game-icon">
+                            <span class="sidebar-game-name">Valheim</span>
+                            <span class="sidebar-game-badge">Coming Soon</span>
+                        </div>
+                        <div class="sidebar-game disabled">
+                            <img src="assets/logos/rimworld.png" alt="Rimworld" class="sidebar-game-icon">
+                            <span class="sidebar-game-name">Rimworld</span>
+                            <span class="sidebar-game-badge">Coming Soon</span>
+                        </div>
+                        <div class="sidebar-game disabled">
+                            <img src="assets/logos/skyrim.png" alt="Skyrim" class="sidebar-game-icon">
+                            <span class="sidebar-game-name">Skyrim</span>
+                            <span class="sidebar-game-badge">Coming Soon</span>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Main Content -->
+                <main class="portal-main">
+                    <h1 style="font-size: 2rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.5rem;">Generate Minecraft Modpack</h1>
+                    <p style="color: var(--text-secondary); margin-bottom: 2rem; font-size: 1rem;">Describe your ideal gameplay experience</p>
+
+                    <!-- Auth Required Message (shown when not logged in) -->
+                    <div id="auth-required" class="auth-card hidden" style="text-align: center;">
+                        <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem;">Authentication Required</h2>
+                        <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.5rem;">Please sign in to generate modpacks.</p>
+                        <a href="/login.html" class="btn-green" style="display: inline-block;">Sign In</a>
+                    </div>
+
+                    <!-- Generation Form (shown when logged in) -->
+                    <div id="generation-container" class="hidden">
+                        <div class="auth-card">
+                            <form id="generate-form" class="generation-form">
+                                <div class="form-group">
+                                    <label for="theme-input">Theme / Description</label>
+                                    <input type="text" id="theme-input" placeholder="e.g., Magic adventure with dungeons and bosses"
+                                        required minlength="3" maxlength="200">
+                                    <span class="form-hint">Describe your ideal modpack experience (3-200 characters)</span>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="version-select">Minecraft Version</label>
+                                        <select id="version-select" required>
+                                            <option value="">Loading versions...</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="loader-select">Mod Loader</label>
+                                        <select id="loader-select" required>
+                                            <option value="fabric">Fabric</option>
+                                            <option value="forge">Forge</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn-green btn-full" id="generate-btn">
+                                    <span class="btn-text">Generate Pack</span>
+                                    <span class="btn-loading hidden">Generating...</span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Generation Progress -->
+                        <div id="generation-progress" class="auth-card hidden" style="margin-top: 1rem;">
+                            <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem;">Generating Modpack</h2>
+                            <div class="progress-steps">
+                                <div class="progress-step" id="step-candidates">
+                                    <div class="step-indicator">
+                                        <svg class="step-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+                                            <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path>
+                                        </svg>
+                                        <svg class="step-check hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2">
+                                            <path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"></path>
+                                        </svg>
+                                    </div>
+                                    <span class="step-text">Building Candidate Pool</span>
+                                </div>
+                                <div class="progress-step pending" id="step-ai">
+                                    <div class="step-indicator">
+                                        <svg class="step-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+                                            <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path>
+                                        </svg>
+                                        <svg class="step-check hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2">
+                                            <path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"></path>
+                                        </svg>
+                                    </div>
+                                    <span class="step-text">Running AI Mod Selection</span>
+                                </div>
+                                <div class="progress-step pending" id="step-compile">
+                                    <div class="step-indicator">
+                                        <svg class="step-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+                                            <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path>
+                                        </svg>
+                                        <svg class="step-check hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2">
+                                            <path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"></path>
+                                        </svg>
+                                    </div>
+                                    <span class="step-text">Compiling Modpack</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Generation Result -->
+                        <div id="generation-result" class="auth-card hidden" style="margin-top: 1rem;">
+                            <h2 style="font-size: 1.1rem; font-weight: 700; color: #22c55e; margin-bottom: 0.75rem;">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 0.5rem;">
+                                    <path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"></path>
+                                </svg>
+                                Pack Generated Successfully!
+                            </h2>
+                            <p id="result-pack-name" style="color: var(--text-primary); font-weight: 600; margin-bottom: 1rem; font-size: 1.1rem;"></p>
+                            <div id="result-stats" class="result-stats" style="margin-bottom: 1.5rem;"></div>
+                            <button id="download-btn" class="btn-green">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 0.5rem;">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                Download .mrpack
+                            </button>
+                        </div>
+
+                        <!-- Generation Error -->
+                        <div id="generation-error" class="auth-card hidden" style="margin-top: 1rem; border-color: #ef4444;">
+                            <p id="error-message" style="color: #ef4444; margin: 0;"></p>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </section>
+
+    <footer class="site-footer">
+        <div class="container footer-content">
+            <div class="footer-brand">
+                <a href="/" class="logo">packcrafter<span style="color: #22c55e;">.ai</span></a>
+                <p>AI-powered modpack creation for modern games.</p>
+            </div>
+            <div class="footer-links">
+                <div class="footer-links-primary">
+                    <a href="/">Home</a>
+                    <a href="/about.html">About</a>
+                    <a href="/install.html">Install</a>
+                    <a href="/faq.html">FAQ</a>
+                </div>
+                <div class="footer-links-auth">
+                    <a href="/login.html">Login</a>
+                    <a href="/signup.html">Sign Up</a>
+                </div>
+            </div>
+            <div class="footer-meta">
+                <span>© 2026 <span style="font-weight: 700; color: var(--text-primary);">packcrafter</span><span style="color: #22c55e; font-weight: 700;">.ai</span>. All rights reserved.</span>
+                <span>Built for creators.</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!window.particlesJS) return;
+
+            window.particlesJS('particles-js', {
+                particles: {
+                    number: {
+                        value: 150,
+                        density: { enable: true, value_area: 900 }
+                    },
+                    color: {
+                        value: ['#94a3b8', '#cbd5e1', '#2563eb', '#06b6d4', '#22c55e']
+                    },
+                    shape: {
+                        type: 'circle'
+                    },
+                    opacity: {
+                        value: 0.5,
+                        random: true
+                    },
+                    size: {
+                        value: 2.4,
+                        random: true
+                    },
+                    line_linked: {
+                        enable: false
+                    },
+                    move: {
+                        enable: true,
+                        speed: 0.9,
+                        direction: 'top-right',
+                        random: false,
+                        straight: false,
+                        out_mode: 'out'
+                    }
+                },
+                interactivity: {
+                    detect_on: 'canvas',
+                    events: {
+                        onhover: { enable: false },
+                        onclick: { enable: false },
+                        resize: true
+                    }
+                },
+                retina_detect: true
+            });
+        });
+    </script>
+    <script>
+        // State
+        let currentUser = null;
+        let accessToken = null;
+        let currentDownloadUrl = null;
+
+        // Progress step timers
+        let progressTimers = [];
+
+        // DOM Elements
+        const elements = {
+            navAuth: document.getElementById('nav-auth'),
+            authRequired: document.getElementById('auth-required'),
+            generationContainer: document.getElementById('generation-container'),
+            generateForm: document.getElementById('generate-form'),
+            themeInput: document.getElementById('theme-input'),
+            versionSelect: document.getElementById('version-select'),
+            loaderSelect: document.getElementById('loader-select'),
+            generateBtn: document.getElementById('generate-btn'),
+            generationProgress: document.getElementById('generation-progress'),
+            stepCandidates: document.getElementById('step-candidates'),
+            stepAi: document.getElementById('step-ai'),
+            stepCompile: document.getElementById('step-compile'),
+            generationResult: document.getElementById('generation-result'),
+            resultPackName: document.getElementById('result-pack-name'),
+            resultStats: document.getElementById('result-stats'),
+            downloadBtn: document.getElementById('download-btn'),
+            generationError: document.getElementById('generation-error'),
+            errorMessage: document.getElementById('error-message'),
+            bgGrid: document.querySelector('.bg-grid'),
+        };
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Activate background grid
+            if (elements.bgGrid) {
+                elements.bgGrid.classList.add('active');
+
+                // Mouse follow effect
+                document.addEventListener('mousemove', (e) => {
+                    const gradient = `radial-gradient(circle at ${e.clientX}px ${e.clientY}px, transparent 0%, black 300px)`;
+                    elements.bgGrid.style.webkitMaskImage = gradient;
+                    elements.bgGrid.style.maskImage = gradient;
+                });
+            }
+
+            // Initialize Supabase
+            const initialized = await initializeSupabase();
+
+            if (!initialized) {
+                elements.navAuth.classList.remove('auth-loading');
+                elements.navAuth.classList.add('auth-ready');
+                elements.authRequired.classList.remove('hidden');
+                return;
+            }
+
+            // Check session
+            const session = await getSession();
+
+            // Update nav
+            elements.navAuth.classList.remove('auth-loading');
+            elements.navAuth.classList.add('auth-ready');
+
+            if (session?.user) {
+                currentUser = session.user;
+                accessToken = session.access_token;
+                showUserNav(session.user);
+                showGenerationUI();
+                await loadVersions();
+            } else {
+                elements.authRequired.classList.remove('hidden');
+            }
+
+            // Listen for auth state changes
+            onAuthStateChange(async (event, session) => {
+                if (session?.user) {
+                    currentUser = session.user;
+                    accessToken = session.access_token;
+                    showUserNav(session.user);
+                    showGenerationUI();
+                    await loadVersions();
+                } else {
+                    currentUser = null;
+                    accessToken = null;
+                    elements.authRequired.classList.remove('hidden');
+                    elements.generationContainer.classList.add('hidden');
+                }
+            });
+
+            // Setup form listener
+            elements.generateForm.addEventListener('submit', handleGenerate);
+            elements.downloadBtn.addEventListener('click', handleDownload);
+        });
+
+        function showUserNav(user) {
+            elements.navAuth.innerHTML = `
+                <div class="user-menu">
+                    <button class="user-menu-trigger" id="user-menu-trigger">
+                        <span class="user-email">${user.email}</span>
+                        <svg class="user-menu-arrow" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                            <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <div class="user-menu-dropdown" id="user-menu-dropdown">
+                        <a href="/generate.html" class="user-menu-item">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 5v14M5 12h14"></path>
+                            </svg>
+                            Generate Modpack
+                        </a>
+                        <div class="user-menu-divider"></div>
+                        <div class="user-menu-item" style="cursor: default;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 12H3"></path>
+                                <path d="M16 6H3"></path>
+                                <path d="M16 18H3"></path>
+                            </svg>
+                            Subscription & Billing
+                        </div>
+                        <a href="/settings.html" class="user-menu-item">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .67.39 1.27 1 1.51H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                            </svg>
+                            User Settings
+                        </a>
+                        <div class="user-menu-divider"></div>
+                        <button class="user-menu-item" id="logout-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                <polyline points="16 17 21 12 16 7"></polyline>
+                                <line x1="21" y1="12" x2="9" y2="12"></line>
+                            </svg>
+                            Log Out
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            // Setup dropdown toggle
+            const menuTrigger = document.getElementById('user-menu-trigger');
+            const menuDropdown = document.getElementById('user-menu-dropdown');
+
+            menuTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                menuDropdown.classList.toggle('open');
+                menuTrigger.classList.toggle('open');
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.user-menu')) {
+                    menuDropdown.classList.remove('open');
+                    menuTrigger.classList.remove('open');
+                }
+            });
+
+            // Logout handler
+            document.getElementById('logout-btn').addEventListener('click', async () => {
+                await signOut();
+                window.location.href = '/';
+            });
+        }
+
+        function showGenerationUI() {
+            elements.authRequired.classList.add('hidden');
+            elements.generationContainer.classList.remove('hidden');
+        }
+
+        async function loadVersions() {
+            try {
+                const response = await fetch('/api/versions');
+                const data = await response.json();
+
+                elements.versionSelect.innerHTML = '<option value="">Select version...</option>';
+
+                if (data.versions && data.versions.length > 0) {
+                    data.versions.forEach(version => {
+                        const option = document.createElement('option');
+                        option.value = version.id;
+                        option.textContent = version.name;
+                        elements.versionSelect.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load versions:', error);
+                elements.versionSelect.innerHTML = '<option value="">Failed to load versions</option>';
+            }
+        }
+
+        async function handleGenerate(e) {
+            e.preventDefault();
+
+            if (!accessToken) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            const theme = elements.themeInput.value.trim();
+            const mcVersion = elements.versionSelect.value;
+            const loader = elements.loaderSelect.value;
+
+            if (!theme || !mcVersion || !loader) {
+                showError('Please fill in all fields.');
+                return;
+            }
+
+            setGenerating(true);
+            startProgressSimulation();
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`,
+                    },
+                    body: JSON.stringify({
+                        theme,
+                        mcVersion,
+                        loader,
+                    }),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || `Request failed with status ${response.status}`);
+                }
+
+                if (!data.success) {
+                    throw new Error(data.error || 'Generation failed');
+                }
+
+                currentDownloadUrl = data.downloadUrl;
+                completeAllSteps();
+                showResult(data);
+            } catch (error) {
+                console.error('Generation error:', error);
+                showError(error.message || 'Generation failed. Please try again.');
+            } finally {
+                setGenerating(false);
+            }
+        }
+
+        function setGenerating(isGenerating) {
+            const btnText = elements.generateBtn.querySelector('.btn-text');
+            const btnLoading = elements.generateBtn.querySelector('.btn-loading');
+
+            if (isGenerating) {
+                elements.generateBtn.disabled = true;
+                btnText.classList.add('hidden');
+                btnLoading.classList.remove('hidden');
+                elements.generationProgress.classList.remove('hidden');
+                elements.generationResult.classList.add('hidden');
+                elements.generationError.classList.add('hidden');
+            } else {
+                elements.generateBtn.disabled = false;
+                btnText.classList.remove('hidden');
+                btnLoading.classList.add('hidden');
+                // Clear any pending timers
+                progressTimers.forEach(timer => clearTimeout(timer));
+                progressTimers = [];
+            }
+        }
+
+        function resetProgressSteps() {
+            // Reset all steps to initial state
+            [elements.stepCandidates, elements.stepAi, elements.stepCompile].forEach((step, index) => {
+                step.classList.remove('active', 'completed');
+                if (index > 0) step.classList.add('pending');
+                const spinner = step.querySelector('.step-spinner');
+                const check = step.querySelector('.step-check');
+                spinner.classList.remove('hidden');
+                check.classList.add('hidden');
+            });
+            // First step starts active
+            elements.stepCandidates.classList.add('active');
+            elements.stepCandidates.classList.remove('pending');
+        }
+
+        function startProgressSimulation() {
+            resetProgressSteps();
+
+            // Step 1 -> Step 2 after ~3 seconds
+            progressTimers.push(setTimeout(() => {
+                completeStep(elements.stepCandidates);
+                activateStep(elements.stepAi);
+            }, 3000));
+
+            // Step 2 -> Step 3 after ~10 seconds total
+            progressTimers.push(setTimeout(() => {
+                completeStep(elements.stepAi);
+                activateStep(elements.stepCompile);
+            }, 10000));
+        }
+
+        function activateStep(stepElement) {
+            stepElement.classList.remove('pending');
+            stepElement.classList.add('active');
+        }
+
+        function completeStep(stepElement) {
+            stepElement.classList.remove('active');
+            stepElement.classList.add('completed');
+            const spinner = stepElement.querySelector('.step-spinner');
+            const check = stepElement.querySelector('.step-check');
+            spinner.classList.add('hidden');
+            check.classList.remove('hidden');
+        }
+
+        function completeAllSteps() {
+            // Clear timers and mark all steps complete
+            progressTimers.forEach(timer => clearTimeout(timer));
+            progressTimers = [];
+
+            [elements.stepCandidates, elements.stepAi, elements.stepCompile].forEach(step => {
+                step.classList.remove('active', 'pending');
+                step.classList.add('completed');
+                const spinner = step.querySelector('.step-spinner');
+                const check = step.querySelector('.step-check');
+                spinner.classList.add('hidden');
+                check.classList.remove('hidden');
+            });
+        }
+
+        function showResult(data) {
+            // Small delay to show completed steps before showing result
+            setTimeout(() => {
+                elements.generationProgress.classList.add('hidden');
+                elements.generationResult.classList.remove('hidden');
+                elements.generationError.classList.add('hidden');
+
+                elements.resultPackName.textContent = data.packName;
+
+                elements.resultStats.innerHTML = `
+                    <div class="stat">
+                        <span class="stat-value">${data.metadata.modsSelected}</span>
+                        <span class="stat-label">Mods Included</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-value">${data.metadata.candidatesFound}</span>
+                        <span class="stat-label">Candidates Evaluated</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-value">${data.metadata.conflictsDetected || 0}</span>
+                        <span class="stat-label">Conflicts Resolved</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-value">${(data.metadata.generationTimeMs / 1000).toFixed(1)}s</span>
+                        <span class="stat-label">Generation Time</span>
+                    </div>
+                `;
+            }, 500);
+        }
+
+        function showError(message) {
+            elements.generationProgress.classList.add('hidden');
+            elements.generationError.classList.remove('hidden');
+            elements.generationResult.classList.add('hidden');
+            elements.errorMessage.textContent = message;
+        }
+
+        async function handleDownload() {
+            if (!currentDownloadUrl || !accessToken) {
+                showError('No download available or not authenticated.');
+                return;
+            }
+
+            try {
+                const response = await fetch(currentDownloadUrl, {
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                    },
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.error || 'Download failed');
+                }
+
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let filename = 'modpack.mrpack';
+                if (contentDisposition) {
+                    const match = contentDisposition.match(/filename="?(.+)"?/);
+                    if (match) {
+                        filename = match[1];
+                    }
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            } catch (error) {
+                console.error('Download error:', error);
+                showError(error.message || 'Download failed. Please try again.');
+            }
+        }
+    </script>
+</body>
+
+</html>

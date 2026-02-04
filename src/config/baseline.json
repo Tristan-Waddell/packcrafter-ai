@@ -1,0 +1,243 @@
+{
+  "fabric": {
+    "1.20": [
+      {
+        "slug": "sodium",
+        "required": true,
+        "reason": "Core rendering optimization, massive FPS improvement"
+      },
+      {
+        "slug": "lithium",
+        "required": true,
+        "reason": "General-purpose server and client optimization"
+      },
+      {
+        "slug": "ferrite-core",
+        "required": true,
+        "reason": "Memory usage optimization"
+      },
+      {
+        "slug": "indium",
+        "required": true,
+        "reason": "Fabric Rendering API support for Sodium compatibility"
+      },
+      {
+        "slug": "iris",
+        "required": true,
+        "reason": "Shader support compatible with Sodium"
+      },
+      {
+        "slug": "modmenu",
+        "required": true,
+        "reason": "Mod configuration menu access"
+      },
+      {
+        "slug": "jei",
+        "required": true,
+        "reason": "Recipe and item information display"
+      },
+      {
+        "slug": "xaeros-minimap",
+        "required": true,
+        "reason": "Minimap and world map display"
+      },
+      {
+        "slug": "odyssey-quests",
+        "required": true,
+        "reason": "Questing system"
+      }
+    ],
+    "1.21": [
+      {
+        "slug": "sodium",
+        "required": true,
+        "reason": "Core rendering optimization, massive FPS improvement"
+      },
+      {
+        "slug": "lithium",
+        "required": true,
+        "reason": "General-purpose server and client optimization"
+      },
+      {
+        "slug": "ferrite-core",
+        "required": true,
+        "reason": "Memory usage optimization"
+      },
+      {
+        "slug": "indium",
+        "required": true,
+        "reason": "Fabric Rendering API support for Sodium compatibility"
+      },
+      {
+        "slug": "iris",
+        "required": true,
+        "reason": "Shader support compatible with Sodium"
+      },
+      {
+        "slug": "modmenu",
+        "required": true,
+        "reason": "Mod configuration menu access"
+      },
+      {
+        "slug": "jei",
+        "required": true,
+        "reason": "Recipe and item information display"
+      },
+      {
+        "slug": "xaeros-minimap",
+        "required": true,
+        "reason": "Minimap and world map display"
+      },
+      {
+        "slug": "odyssey-quests",
+        "required": true,
+        "reason": "Questing system"
+      }
+    ],
+    "1.19": [
+      {
+        "slug": "sodium",
+        "required": true,
+        "reason": "Core rendering optimization, massive FPS improvement"
+      },
+      {
+        "slug": "lithium",
+        "required": true,
+        "reason": "General-purpose server and client optimization"
+      },
+      {
+        "slug": "ferrite-core",
+        "required": true,
+        "reason": "Memory usage optimization"
+      },
+      {
+        "slug": "indium",
+        "required": true,
+        "reason": "Fabric Rendering API support for Sodium compatibility"
+      },
+      {
+        "slug": "iris",
+        "required": true,
+        "reason": "Shader support compatible with Sodium"
+      },
+      {
+        "slug": "modmenu",
+        "required": true,
+        "reason": "Mod configuration menu access"
+      },
+      {
+        "slug": "jei",
+        "required": true,
+        "reason": "Recipe and item information display"
+      },
+      {
+        "slug": "xaeros-minimap",
+        "required": true,
+        "reason": "Minimap and world map display"
+      },
+      {
+        "slug": "odyssey-quests",
+        "required": true,
+        "reason": "Questing system"
+      }
+    ]
+  },
+  "forge": {
+    "1.20": [
+      {
+        "slug": "embeddium",
+        "required": true,
+        "reason": "Sodium port for Forge, core rendering optimization"
+      },
+      {
+        "slug": "oculus",
+        "required": true,
+        "reason": "Iris port for Forge, shader support"
+      },
+      {
+        "slug": "ferrite-core",
+        "required": true,
+        "reason": "Memory usage optimization"
+      },
+      {
+        "slug": "jei",
+        "required": true,
+        "reason": "Recipe and item information display"
+      },
+      {
+        "slug": "xaeros-minimap",
+        "required": true,
+        "reason": "Minimap and world map display"
+      },
+      {
+        "slug": "odyssey-quests",
+        "required": true,
+        "reason": "Questing system"
+      }
+    ],
+    "1.21": [
+      {
+        "slug": "embeddium",
+        "required": true,
+        "reason": "Sodium port for Forge, core rendering optimization"
+      },
+      {
+        "slug": "oculus",
+        "required": true,
+        "reason": "Iris port for Forge, shader support"
+      },
+      {
+        "slug": "ferrite-core",
+        "required": true,
+        "reason": "Memory usage optimization"
+      },
+      {
+        "slug": "jei",
+        "required": true,
+        "reason": "Recipe and item information display"
+      },
+      {
+        "slug": "xaeros-minimap",
+        "required": true,
+        "reason": "Minimap and world map display"
+      },
+      {
+        "slug": "odyssey-quests",
+        "required": true,
+        "reason": "Questing system"
+      }
+    ],
+    "1.19": [
+      {
+        "slug": "rubidium",
+        "required": true,
+        "reason": "Sodium port for Forge 1.19, core rendering optimization"
+      },
+      {
+        "slug": "oculus",
+        "required": true,
+        "reason": "Iris port for Forge, shader support"
+      },
+      {
+        "slug": "ferrite-core",
+        "required": true,
+        "reason": "Memory usage optimization"
+      },
+      {
+        "slug": "jei",
+        "required": true,
+        "reason": "Recipe and item information display"
+      },
+      {
+        "slug": "xaeros-minimap",
+        "required": true,
+        "reason": "Minimap and world map display"
+      },
+      {
+        "slug": "odyssey-quests",
+        "required": true,
+        "reason": "Questing system"
+      }
+    ]
+  }
+}
