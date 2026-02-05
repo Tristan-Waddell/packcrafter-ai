@@ -43,6 +43,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      profiles: {
+        Row: {
+          id: string;
+          email: string | null;
+          premium_enabled: boolean;
+          stripe_customer_id: string | null;
+          stripe_subscription_id: string | null;
+          stripe_price_id: string | null;
+          premium_since: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          email?: string | null;
+          premium_enabled?: boolean;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
+          stripe_price_id?: string | null;
+          premium_since?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          email?: string | null;
+          premium_enabled?: boolean;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
+          stripe_price_id?: string | null;
+          premium_since?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -62,6 +98,10 @@ export type Database = {
 export type Job = Database['public']['Tables']['jobs']['Row'];
 export type JobInsert = Database['public']['Tables']['jobs']['Insert'];
 export type JobUpdate = Database['public']['Tables']['jobs']['Update'];
+
+export type Profile = Database['public']['Tables']['profiles']['Row'];
+export type ProfileInsert = Database['public']['Tables']['profiles']['Insert'];
+export type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
 /**
  * Validate that required Supabase environment variables are set
@@ -144,6 +184,60 @@ export async function verifyToken(token: string): Promise<User | null> {
     return user;
   } catch (error) {
     console.error('[Supabase] Token verification error:', error);
+    return null;
+  }
+}
+
+/**
+ * Check if a user has premium access
+ * @param userId - The user's ID
+ * @returns True if user has premium access, false otherwise
+ */
+export async function checkPremiumStatus(userId: string): Promise<boolean> {
+  const supabase = getAdminClient();
+
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('premium_enabled')
+      .eq('id', userId)
+      .single();
+
+    if (error) {
+      console.error('[Supabase] Error checking premium status:', error.message);
+      return false;
+    }
+
+    return data?.premium_enabled || false;
+  } catch (error) {
+    console.error('[Supabase] Premium status check error:', error);
+    return false;
+  }
+}
+
+/**
+ * Get user profile with billing information
+ * @param userId - The user's ID
+ * @returns Profile or null
+ */
+export async function getUserProfile(userId: string): Promise<Profile | null> {
+  const supabase = getAdminClient();
+
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single();
+
+    if (error) {
+      console.error('[Supabase] Error fetching profile:', error.message);
+      return null;
+    }
+
+    return data;
+  } catch (error) {
+    console.error('[Supabase] Profile fetch error:', error);
     return null;
   }
 }

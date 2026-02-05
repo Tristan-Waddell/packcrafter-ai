@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription Canceled - packcrafter.ai</title>
+    <link rel="icon" type="image/x-icon" href="/assets/logos/packcrafter_ai_128x.png">
+    <meta name="description" content="Subscription canceled">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- Background Grid -->
+    <div class="bg-grid"></div>
+    <div id="particles-js" aria-hidden="true"></div>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="container nav-content">
+            <a href="/" class="logo">packcrafter<span style="color: #22c55e;">.ai</span></a>
+            <div class="nav-center">
+                <a href="/about.html" class="nav-link">About</a>
+                <a href="/install.html" class="nav-link">Install</a>
+                <a href="/faq.html" class="nav-link">FAQ</a>
+            </div>
+            <div class="nav-links">
+                <a href="/generate.html" class="btn-green">Try Again</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Cancel Message -->
+    <section style="padding-top: 150px; padding-bottom: 4rem; min-height: 80vh; display: flex; align-items: center;">
+        <div class="container" style="max-width: 600px; text-align: center;">
+            <div class="auth-card">
+                <!-- Info Icon -->
+                <div style="margin-bottom: 2rem;">
+                    <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" style="margin: 0 auto; display: block;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+
+                <h1 style="font-size: 2rem; font-weight: 800; color: var(--text-primary); margin-bottom: 1rem;">Subscription Canceled</h1>
+
+                <p style="color: var(--text-secondary); line-height: 1.8; margin-bottom: 1.5rem;">
+                    Your subscription payment was canceled. No charges have been made.
+                </p>
+
+                <div style="background: rgba(148, 163, 184, 0.1); border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem;">
+                    <p style="color: var(--text-secondary); font-size: 0.875rem; line-height: 1.6;">
+                        If you changed your mind or encountered an issue, you can try subscribing again at any time. We're here to help if you have questions.
+                    </p>
+                </div>
+
+                <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-bottom: 1rem;">
+                    <a href="/generate.html" class="btn-green" style="display: inline-block; font-size: 1rem; padding: 0.875rem 2rem;">
+                        Try Again
+                    </a>
+                    <a href="/" class="btn-login" style="display: inline-block; font-size: 1rem; padding: 0.875rem 2rem;">
+                        Go Home
+                    </a>
+                </div>
+
+                <p style="color: var(--text-secondary); font-size: 0.875rem;">
+                    Have questions? <a href="/faq.html" style="color: #22c55e; text-decoration: none; font-weight: 600;">Visit our FAQ</a>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container" style="text-align: center; padding: 2rem 0;">
+            <p style="color: var(--text-secondary); font-size: 0.875rem;">
+                &copy; 2026 packcrafter.ai - AI-Powered Modpack Generation
+            </p>
+        </div>
+    </footer>
+
+    <!-- Particles.js -->
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <script>
+        // Initialize particles
+        if (window.particlesJS) {
+            particlesJS('particles-js', {
+                particles: {
+                    number: { value: 80, density: { enable: true, value_area: 800 } },
+                    color: { value: '#22c55e' },
+                    shape: { type: 'circle' },
+                    opacity: { value: 0.5, random: false },
+                    size: { value: 3, random: true },
+                    line_linked: {
+                        enable: true,
+                        distance: 150,
+                        color: '#22c55e',
+                        opacity: 0.4,
+                        width: 1
+                    },
+                    move: {
+                        enable: true,
+                        speed: 2,
+                        direction: 'none',
+                        random: false,
+                        straight: false,
+                        out_mode: 'out',
+                        bounce: false
+                    }
+                },
+                interactivity: {
+                    detect_on: 'canvas',
+                    events: {
+                        onhover: { enable: true, mode: 'repulse' },
+                        onclick: { enable: true, mode: 'push' },
+                        resize: true
+                    }
+                },
+                retina_detect: true
+            });
+        }
+    </script>
+</body>
+
+</html>

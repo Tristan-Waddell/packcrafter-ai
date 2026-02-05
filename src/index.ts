@@ -7,6 +7,7 @@ import path from 'path';
 import fs from 'fs';
 import { env } from './env';
 import apiRoutes from './api/routes';
+import billingRoutes from './api/billing';
 
 const app = express();
 const PORT = parseInt(env.PORT, 10);
@@ -51,6 +52,15 @@ const corsOptions = {
   credentials: true,
 };
 app.use(cors(corsOptions));
+
+// IMPORTANT: Stripe webhook needs raw body for signature verification
+// Must be registered BEFORE express.json() middleware
+app.use(
+  '/api/billing/webhook',
+  express.raw({ type: 'application/json' })
+);
+
+// JSON body parsing for all other routes
 app.use(express.json());
 
 // Rate limiting
@@ -73,6 +83,7 @@ const publicRoot = fs.existsSync(publicRootCandidate)
 app.use(express.static(publicRoot));
 
 // API routes
+app.use('/api/billing', billingRoutes);
 app.use('/api', apiRoutes);
 
 // Root route serves the frontend

@@ -90,7 +90,31 @@
                         <a href="/login.html" class="btn-green" style="display: inline-block;">Sign In</a>
                     </div>
 
-                    <!-- Generation Form (shown when logged in) -->
+                    <!-- Premium Required Message (shown when logged in but not premium) -->
+                    <div id="premium-required" class="auth-card hidden" style="text-align: center;">
+                        <div style="margin-bottom: 1.5rem;">
+                            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" style="margin: 0 auto; display: block;">
+                                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                                <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                            </svg>
+                        </div>
+                        <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.75rem;">Premium Subscription Required</h2>
+                        <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 0.5rem;">Generate unlimited custom modpacks with AI</p>
+                        <p style="color: #22c55e; font-size: 2rem; font-weight: 800; margin-bottom: 1rem;">$5/month</p>
+                        <p style="color: var(--text-secondary); font-size: 0.875rem; line-height: 1.6; margin-bottom: 2rem; max-width: 400px; margin-left: auto; margin-right: auto;">
+                            Get instant access to our AI-powered modpack generator. Create unlimited modpacks tailored to your gameplay preferences.
+                        </p>
+                        <button id="subscribe-btn" class="btn-green" style="display: inline-block; font-size: 1rem; padding: 0.875rem 2rem;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: inline-block; vertical-align: middle; margin-right: 0.5rem;">
+                                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                                <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                            </svg>
+                            Subscribe Now
+                        </button>
+                        <p style="color: var(--text-secondary); font-size: 0.75rem; margin-top: 1rem;">Cancel anytime • Secure payment via Stripe</p>
+                    </div>
+
+                    <!-- Generation Form (shown when logged in and premium) -->
                     <div id="generation-container" class="hidden">
                         <div class="auth-card">
                             <form id="generate-form" class="generation-form">
@@ -283,6 +307,7 @@
         const elements = {
             navAuth: document.getElementById('nav-auth'),
             authRequired: document.getElementById('auth-required'),
+            premiumRequired: document.getElementById('premium-required'),
             generationContainer: document.getElementById('generation-container'),
             generateForm: document.getElementById('generate-form'),
             themeInput: document.getElementById('theme-input'),
@@ -336,7 +361,7 @@
                 currentUser = session.user;
                 accessToken = session.access_token;
                 showUserNav(session.user);
-                showGenerationUI();
+                checkPremiumAndShowUI();
                 await loadVersions();
             } else {
                 elements.authRequired.classList.remove('hidden');
@@ -348,7 +373,7 @@
                     currentUser = session.user;
                     accessToken = session.access_token;
                     showUserNav(session.user);
-                    showGenerationUI();
+                    checkPremiumAndShowUI();
                     await loadVersions();
                 } else {
                     currentUser = null;
@@ -380,14 +405,13 @@
                             Generate Modpack
                         </a>
                         <div class="user-menu-divider"></div>
-                        <div class="user-menu-item" style="cursor: default;">
+                        <button class="user-menu-item" id="subscription-menu-btn">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M21 12H3"></path>
-                                <path d="M16 6H3"></path>
-                                <path d="M16 18H3"></path>
+                                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                                <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
                             </svg>
-                            Subscription & Billing
-                        </div>
+                            Subscription
+                        </button>
                         <a href="/settings.html" class="user-menu-item">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <circle cx="12" cy="12" r="3"></circle>
@@ -426,6 +450,16 @@
                 }
             });
 
+            // Subscription handler
+            document.getElementById('subscription-menu-btn').addEventListener('click', async () => {
+                // Close dropdown
+                menuDropdown.classList.remove('open');
+                menuTrigger.classList.remove('open');
+
+                // Trigger subscription flow
+                await handleSubscribe();
+            });
+
             // Logout handler
             document.getElementById('logout-btn').addEventListener('click', async () => {
                 await signOut();
@@ -433,9 +467,80 @@
             });
         }
 
-        function showGenerationUI() {
+        async function checkPremiumAndShowUI() {
+            // Hide all cards first
             elements.authRequired.classList.add('hidden');
-            elements.generationContainer.classList.remove('hidden');
+            elements.premiumRequired.classList.add('hidden');
+            elements.generationContainer.classList.add('hidden');
+
+            try {
+                // Check premium status
+                const response = await fetch('/api/me', {
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch premium status');
+                }
+
+                const data = await response.json();
+
+                if (data.premium_enabled) {
+                    // User is premium - show generation UI
+                    elements.generationContainer.classList.remove('hidden');
+                } else {
+                    // User is not premium - show paywall
+                    elements.premiumRequired.classList.remove('hidden');
+
+                    // Setup subscribe button handler
+                    const subscribeBtn = document.getElementById('subscribe-btn');
+                    if (subscribeBtn && !subscribeBtn.hasAttribute('data-listener')) {
+                        subscribeBtn.setAttribute('data-listener', 'true');
+                        subscribeBtn.addEventListener('click', handleSubscribe);
+                    }
+                }
+            } catch (error) {
+                console.error('Error checking premium status:', error);
+                // On error, show generation UI (fail open for better UX)
+                elements.generationContainer.classList.remove('hidden');
+            }
+        }
+
+        async function handleSubscribe() {
+            const subscribeBtn = document.getElementById('subscribe-btn');
+            const originalText = subscribeBtn.innerHTML;
+
+            try {
+                subscribeBtn.disabled = true;
+                subscribeBtn.innerHTML = 'Redirecting...';
+
+                const response = await fetch('/api/billing/create-checkout-session', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to create checkout session');
+                }
+
+                const data = await response.json();
+
+                if (data.url) {
+                    // Redirect to Stripe Checkout
+                    window.location.href = data.url;
+                } else {
+                    throw new Error('No checkout URL returned');
+                }
+            } catch (error) {
+                console.error('Error creating checkout session:', error);
+                alert('Failed to start checkout. Please try again.');
+                subscribeBtn.disabled = false;
+                subscribeBtn.innerHTML = originalText;
+            }
         }
 
         async function loadVersions() {
@@ -496,6 +601,13 @@
                 const data = await response.json();
 
                 if (!response.ok) {
+                    // Handle 402 Payment Required - show premium paywall
+                    if (response.status === 402) {
+                        elements.generationContainer.classList.add('hidden');
+                        elements.premiumRequired.classList.remove('hidden');
+                        setGenerating(false);
+                        return;
+                    }
                     throw new Error(data.error || `Request failed with status ${response.status}`);
                 }
 

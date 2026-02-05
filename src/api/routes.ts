@@ -8,6 +8,8 @@ import { buildPack } from '../services/packBuilder';
 import { ModLoader, LLMSelectionResult } from '../types';
 import { defaultPipelineConfig } from '../config/pipeline';
 import { requireAuth } from '../middleware/auth';
+import { requirePremium } from '../middleware/premium';
+import { getUserProfile } from '../lib/supabase';
 import {
   createJob,
   updateJobStatus,
@@ -59,8 +61,44 @@ router.get('/config', (_req: Request, res: Response) => {
   });
 });
 
-// Main pack generation endpoint (protected)
-router.post('/generate', requireAuth, async (req: Request, res: Response) => {
+// Get current user profile and premium status (protected)
+router.get('/me', requireAuth, async (req: Request, res: Response) => {
+  try {
+    // User is guaranteed to exist due to requireAuth middleware
+    const userId = req.user!.id;
+    const userEmail = req.user!.email || null;
+
+    // Fetch user profile with premium status
+    const profile = await getUserProfile(userId);
+
+    if (!profile) {
+      res.status(404).json({
+        success: false,
+        error: 'User profile not found',
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      user: {
+        id: userId,
+        email: userEmail,
+      },
+      premium_enabled: profile.premium_enabled,
+      premium_since: profile.premium_since,
+    });
+  } catch (error) {
+    console.error('[API] Error fetching user profile:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch user profile',
+    });
+  }
+});
+
+// Main pack generation endpoint (protected - requires premium)
+router.post('/generate', requireAuth, requirePremium, async (req: Request, res: Response) => {
   const startTime = Date.now();
   let jobId: string | null = null;
 
@@ -188,8 +226,8 @@ router.post('/generate', requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-// Download endpoint for generated packs (protected with ownership check)
-router.get('/download/:filename', requireAuth, async (req: Request, res: Response) => {
+// Download endpoint for generated packs (protected - requires premium + ownership check)
+router.get('/download/:filename', requireAuth, requirePremium, async (req: Request, res: Response) => {
   const filename = req.params.filename;
   const userId = req.user!.id;
 
