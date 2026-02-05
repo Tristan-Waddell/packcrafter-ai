@@ -8,6 +8,7 @@ import fs from 'fs';
 import { env } from './env';
 import apiRoutes from './api/routes';
 import billingRoutes from './api/billing';
+import userRoutes from './api/user';
 
 const app = express();
 const PORT = parseInt(env.PORT, 10);
@@ -84,6 +85,7 @@ app.use(express.static(publicRoot));
 
 // API routes
 app.use('/api/billing', billingRoutes);
+app.use('/api/user', userRoutes);
 app.use('/api', apiRoutes);
 
 // Root route serves the frontend

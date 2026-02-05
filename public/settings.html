@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Settings - packcrafter.ai</title>
+    <link rel="icon" type="image/x-icon" href="/assets/logos/packcrafter_ai_128x.png">
+    <meta name="description" content="Manage your account and subscription">
+    <link rel="stylesheet" href="style.css">
+    <!-- Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/auth.js"></script>
+</head>
+
+<body>
+    <!-- Background Grid -->
+    <div class="bg-grid"></div>
+    <div id="particles-js" aria-hidden="true"></div>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="container nav-content">
+            <a href="/" class="logo">packcrafter<span style="color: #22c55e;">.ai</span></a>
+            <div class="nav-center">
+                <a href="/about.html" class="nav-link">About</a>
+                <a href="/install.html" class="nav-link">Install</a>
+                <a href="/faq.html" class="nav-link">FAQ</a>
+            </div>
+            <div class="nav-links auth-loading" id="nav-auth">
+                <a href="/login.html" class="btn-login">Login</a>
+                <a href="/signup.html" class="btn-signup">Sign Up</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <section style="padding-top: 100px; padding-bottom: 4rem;">
+        <div class="container" style="max-width: 800px;">
+            <h1 style="font-size: 2rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.5rem;">Account Settings</h1>
+            <p style="color: var(--text-secondary); margin-bottom: 2rem;">Manage your account and subscription</p>
+
+            <!-- Auth Required Message -->
+            <div id="auth-required" class="auth-card hidden" style="text-align: center;">
+                <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem;">Authentication Required</h2>
+                <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.5rem;">Please sign in to view your settings.</p>
+                <a href="/login.html" class="btn-green" style="display: inline-block;">Sign In</a>
+            </div>
+
+            <!-- Settings Content -->
+            <div id="settings-content" class="hidden">
+                <!-- Account Information -->
+                <div class="auth-card" style="margin-bottom: 1.5rem;">
+                    <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        Account Information
+                    </h2>
+                    <div style="background: rgba(148, 163, 184, 0.05); border-radius: 8px; padding: 1rem;">
+                        <div style="margin-bottom: 0.75rem;">
+                            <span style="color: var(--text-secondary); font-size: 0.875rem;">Email</span>
+                            <p id="user-email" style="color: var(--text-primary); font-weight: 500; margin-top: 0.25rem;">Loading...</p>
+                        </div>
+                        <div>
+                            <span style="color: var(--text-secondary); font-size: 0.875rem;">Account Status</span>
+                            <p id="user-status" style="color: var(--text-primary); font-weight: 500; margin-top: 0.25rem;">Loading...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subscription Management -->
+                <div class="auth-card" style="margin-bottom: 1.5rem;">
+                    <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                            <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                        Subscription
+                    </h2>
+
+                    <div id="subscription-info">
+                        <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1rem;">Loading subscription information...</p>
+                    </div>
+
+                    <div id="subscription-actions" class="hidden">
+                        <!-- Premium Active -->
+                        <div id="premium-active" class="hidden">
+                            <div style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2">
+                                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                    </svg>
+                                    <p style="color: #22c55e; font-weight: 600;">Premium Active</p>
+                                </div>
+                                <p style="color: var(--text-secondary); font-size: 0.875rem;">You have full access to generate unlimited modpacks.</p>
+                                <p id="premium-since" style="color: var(--text-secondary); font-size: 0.875rem; margin-top: 0.25rem;"></p>
+                            </div>
+                            <button id="manage-subscription-btn" class="btn-login" style="width: 100%;">
+                                Manage Subscription
+                            </button>
+                            <p style="color: var(--text-secondary); font-size: 0.75rem; margin-top: 0.5rem; text-align: center;">Cancel or update your subscription via Stripe Customer Portal</p>
+                        </div>
+
+                        <!-- Not Premium -->
+                        <div id="not-premium" class="hidden">
+                            <div style="background: rgba(148, 163, 184, 0.1); border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+                                <p style="color: var(--text-secondary); font-size: 0.875rem; line-height: 1.6;">You don't have an active subscription. Subscribe to generate unlimited custom modpacks with AI.</p>
+                            </div>
+                            <a href="/generate.html" class="btn-green" style="display: block; text-align: center; text-decoration: none;">
+                                Subscribe Now ($5/month)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Danger Zone -->
+                <div class="auth-card" style="border: 1px solid rgba(239, 68, 68, 0.3);">
+                    <h2 style="font-size: 1.25rem; font-weight: 700; color: #ef4444; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        Danger Zone
+                    </h2>
+                    <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1rem;">Once you delete your account, there is no going back. This will:</p>
+                    <ul style="color: var(--text-secondary); font-size: 0.875rem; line-height: 1.8; margin-bottom: 1rem; padding-left: 1.5rem;">
+                        <li>Cancel your active subscription</li>
+                        <li>Delete all your generated modpacks</li>
+                        <li>Permanently delete your account</li>
+                    </ul>
+                    <button id="delete-account-btn" style="background: #ef4444; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; transition: background 0.2s;">
+                        Delete Account
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Particles.js -->
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <script>
+        let currentUser = null;
+        let accessToken = null;
+
+        const elements = {
+            navAuth: document.getElementById('nav-auth'),
+            authRequired: document.getElementById('auth-required'),
+            settingsContent: document.getElementById('settings-content'),
+            userEmail: document.getElementById('user-email'),
+            userStatus: document.getElementById('user-status'),
+            subscriptionInfo: document.getElementById('subscription-info'),
+            subscriptionActions: document.getElementById('subscription-actions'),
+            premiumActive: document.getElementById('premium-active'),
+            notPremium: document.getElementById('not-premium'),
+            premiumSince: document.getElementById('premium-since'),
+            manageSubscriptionBtn: document.getElementById('manage-subscription-btn'),
+            deleteAccountBtn: document.getElementById('delete-account-btn'),
+        };
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Initialize particles
+            if (window.particlesJS) {
+                particlesJS('particles-js', {
+                    particles: {
+                        number: { value: 150, density: { enable: true, value_area: 900 } },
+                        color: { value: ['#94a3b8', '#cbd5e1', '#2563eb', '#06b6d4', '#22c55e'] },
+                        shape: { type: 'circle' },
+                        opacity: { value: 0.5, random: true },
+                        size: { value: 2.4, random: true },
+                        line_linked: { enable: false },
+                        move: {
+                            enable: true,
+                            speed: 0.9,
+                            direction: 'top-right',
+                            random: false,
+                            straight: false,
+                            out_mode: 'out'
+                        }
+                    },
+                    interactivity: {
+                        detect_on: 'canvas',
+                        events: { onhover: { enable: false }, onclick: { enable: false }, resize: true }
+                    },
+                    retina_detect: true
+                });
+            }
+
+            // Initialize Supabase
+            const initialized = await initializeSupabase();
+            if (!initialized) {
+                elements.navAuth.classList.remove('auth-loading');
+                elements.navAuth.classList.add('auth-ready');
+                elements.authRequired.classList.remove('hidden');
+                return;
+            }
+
+            // Check session
+            const session = await getSession();
+            elements.navAuth.classList.remove('auth-loading');
+            elements.navAuth.classList.add('auth-ready');
+
+            if (session?.user) {
+                currentUser = session.user;
+                accessToken = session.access_token;
+                await loadUserSettings();
+            } else {
+                elements.authRequired.classList.remove('hidden');
+            }
+
+            // Setup event listeners
+            elements.manageSubscriptionBtn.addEventListener('click', handleManageSubscription);
+            elements.deleteAccountBtn.addEventListener('click', handleDeleteAccount);
+        });
+
+        async function loadUserSettings() {
+            elements.settingsContent.classList.remove('hidden');
+            elements.userEmail.textContent = currentUser.email;
+
+            try {
+                // Fetch user profile with premium status
+                const response = await fetch('/api/me', {
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                });
+
+                if (!response.ok) throw new Error('Failed to fetch user data');
+
+                const data = await response.json();
+
+                // Update account status
+                if (data.premium_enabled) {
+                    elements.userStatus.innerHTML = '<span style="color: #22c55e;">● Premium Account</span>';
+                    elements.premiumActive.classList.remove('hidden');
+                    elements.notPremium.classList.add('hidden');
+
+                    if (data.premium_since) {
+                        const date = new Date(data.premium_since);
+                        elements.premiumSince.textContent = `Member since ${date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`;
+                    }
+                } else {
+                    elements.userStatus.innerHTML = '<span style="color: var(--text-secondary);">Free Account</span>';
+                    elements.premiumActive.classList.add('hidden');
+                    elements.notPremium.classList.remove('hidden');
+                }
+
+                elements.subscriptionInfo.classList.add('hidden');
+                elements.subscriptionActions.classList.remove('hidden');
+            } catch (error) {
+                console.error('Error loading user settings:', error);
+                elements.subscriptionInfo.textContent = 'Failed to load subscription information.';
+            }
+        }
+
+        async function handleManageSubscription() {
+            const originalText = elements.manageSubscriptionBtn.textContent;
+
+            try {
+                elements.manageSubscriptionBtn.disabled = true;
+                elements.manageSubscriptionBtn.textContent = 'Loading...';
+
+                const response = await fetch('/api/billing/create-portal-session', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                });
+
+                if (!response.ok) throw new Error('Failed to create portal session');
+
+                const data = await response.json();
+                if (data.url) {
+                    window.location.href = data.url;
+                } else {
+                    throw new Error('No portal URL returned');
+                }
+            } catch (error) {
+                console.error('Error opening portal:', error);
+                alert('Failed to open subscription management. Please try again.');
+                elements.manageSubscriptionBtn.disabled = false;
+                elements.manageSubscriptionBtn.textContent = originalText;
+            }
+        }
+
+        async function handleDeleteAccount() {
+            const confirmed = confirm(
+                'Are you absolutely sure you want to delete your account?\n\n' +
+                'This will:\n' +
+                '• Cancel your active subscription\n' +
+                '• Delete all your generated modpacks\n' +
+                '• Permanently delete your account\n\n' +
+                'This action CANNOT be undone!'
+            );
+
+            if (!confirmed) return;
+
+            const doubleConfirm = confirm('This is your last chance. Are you SURE you want to permanently delete your account?');
+            if (!doubleConfirm) return;
+
+            try {
+                elements.deleteAccountBtn.disabled = true;
+                elements.deleteAccountBtn.textContent = 'Deleting...';
+
+                const response = await fetch('/api/user/account', {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                });
+
+                if (!response.ok) throw new Error('Failed to delete account');
+
+                alert('Your account has been permanently deleted.');
+                await signOut();
+                window.location.href = '/';
+            } catch (error) {
+                console.error('Error deleting account:', error);
+                alert('Failed to delete account. Please try again or contact support.');
+                elements.deleteAccountBtn.disabled = false;
+                elements.deleteAccountBtn.textContent = 'Delete Account';
+            }
+        }
+    </script>
+</body>
+
+</html>

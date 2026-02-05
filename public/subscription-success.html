@@ -76,37 +76,45 @@
     <!-- Particles.js -->
     <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
     <script>
-        // Initialize particles
+        // Initialize particles to match site theme
         if (window.particlesJS) {
             particlesJS('particles-js', {
                 particles: {
-                    number: { value: 80, density: { enable: true, value_area: 800 } },
-                    color: { value: '#22c55e' },
-                    shape: { type: 'circle' },
-                    opacity: { value: 0.5, random: false },
-                    size: { value: 3, random: true },
+                    number: {
+                        value: 150,
+                        density: { enable: true, value_area: 900 }
+                    },
+                    color: {
+                        value: ['#94a3b8', '#cbd5e1', '#2563eb', '#06b6d4', '#22c55e']
+                    },
+                    shape: {
+                        type: 'circle'
+                    },
+                    opacity: {
+                        value: 0.5,
+                        random: true
+                    },
+                    size: {
+                        value: 2.4,
+                        random: true
+                    },
                     line_linked: {
-                        enable: true,
-                        distance: 150,
-                        color: '#22c55e',
-                        opacity: 0.4,
-                        width: 1
+                        enable: false
                     },
                     move: {
                         enable: true,
-                        speed: 2,
-                        direction: 'none',
+                        speed: 0.9,
+                        direction: 'top-right',
                         random: false,
                         straight: false,
-                        out_mode: 'out',
-                        bounce: false
+                        out_mode: 'out'
                     }
                 },
                 interactivity: {
                     detect_on: 'canvas',
                     events: {
-                        onhover: { enable: true, mode: 'repulse' },
-                        onclick: { enable: true, mode: 'push' },
+                        onhover: { enable: false },
+                        onclick: { enable: false },
                         resize: true
                     }
                 },

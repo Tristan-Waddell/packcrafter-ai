@@ -106,6 +106,62 @@ router.post('/create-checkout-session', requireAuth, async (req: Request, res: R
 });
 
 /**
+ * POST /api/billing/create-portal-session
+ *
+ * Creates a Stripe Customer Portal session for subscription management.
+ * Protected: Requires authentication.
+ *
+ * Returns: { url: string } - Redirect user to this URL
+ */
+router.post('/create-portal-session', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.id;
+
+    console.log(`[Billing] Creating portal session for user ${userId}`);
+
+    // Get user profile to find customer ID
+    const supabase = getAdminClient();
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('stripe_customer_id')
+      .eq('id', userId)
+      .single();
+
+    if (profileError || !profile?.stripe_customer_id) {
+      console.error('[Billing] No customer ID found for user:', userId);
+      res.status(400).json({
+        success: false,
+        error: 'No subscription found. Please subscribe first.',
+      });
+      return;
+    }
+
+    // Build return URL
+    const baseUrl = env.APP_BASE_URL || `http://localhost:${env.PORT}`;
+    const returnUrl = `${baseUrl}/settings.html`;
+
+    // Create portal session
+    const session = await stripe.billingPortal.sessions.create({
+      customer: profile.stripe_customer_id,
+      return_url: returnUrl,
+    });
+
+    console.log(`[Billing] Created portal session for user ${userId}`);
+
+    res.json({
+      success: true,
+      url: session.url,
+    });
+  } catch (error) {
+    console.error('[Billing] Error creating portal session:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to create portal session',
+    });
+  }
+});
+
+/**
  * POST /api/billing/webhook
  *
  * Stripe webhook endpoint - handles subscription lifecycle events.
