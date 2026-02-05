@@ -83,6 +83,12 @@
                     <h1 style="font-size: 2rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.5rem;">Generate Minecraft Modpack</h1>
                     <p style="color: var(--text-secondary); margin-bottom: 2rem; font-size: 1rem;">Describe your ideal gameplay experience</p>
 
+                    <!-- Loading Spinner (shown while checking auth) -->
+                    <div id="auth-loading" class="auth-card" style="text-align: center; padding: 3rem 2rem;">
+                        <div class="spinner" style="width: 48px; height: 48px; border-width: 4px; margin: 0 auto 1.5rem;"></div>
+                        <p style="color: var(--text-secondary); font-weight: 500;">Checking authentication...</p>
+                    </div>
+
                     <!-- Auth Required Message (shown when not logged in) -->
                     <div id="auth-required" class="auth-card hidden" style="text-align: center;">
                         <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem;">Authentication Required</h2>
@@ -306,6 +312,7 @@
         // DOM Elements
         const elements = {
             navAuth: document.getElementById('nav-auth'),
+            authLoading: document.getElementById('auth-loading'),
             authRequired: document.getElementById('auth-required'),
             premiumRequired: document.getElementById('premium-required'),
             generationContainer: document.getElementById('generation-container'),
@@ -346,6 +353,7 @@
             if (!initialized) {
                 elements.navAuth.classList.remove('auth-loading');
                 elements.navAuth.classList.add('auth-ready');
+                elements.authLoading.classList.add('hidden');
                 elements.authRequired.classList.remove('hidden');
                 return;
             }
@@ -366,7 +374,11 @@
                 await showUserNav(session.user, premiumStatus);
                 await checkPremiumAndShowUI();
                 await loadVersions();
+
+                // Hide loading spinner
+                elements.authLoading.classList.add('hidden');
             } else {
+                elements.authLoading.classList.add('hidden');
                 elements.authRequired.classList.remove('hidden');
             }
 
@@ -381,9 +393,13 @@
                     await showUserNav(session.user, premiumStatus);
                     await checkPremiumAndShowUI();
                     await loadVersions();
+
+                    // Hide loading spinner
+                    elements.authLoading.classList.add('hidden');
                 } else {
                     currentUser = null;
                     accessToken = null;
+                    elements.authLoading.classList.add('hidden');
                     elements.authRequired.classList.remove('hidden');
                     elements.generationContainer.classList.add('hidden');
                 }
@@ -509,6 +525,7 @@
 
         async function checkPremiumAndShowUI() {
             // Hide all cards first
+            elements.authLoading.classList.add('hidden');
             elements.authRequired.classList.add('hidden');
             elements.premiumRequired.classList.add('hidden');
             elements.generationContainer.classList.add('hidden');

@@ -162,6 +162,19 @@
         };
 
         document.addEventListener('DOMContentLoaded', async () => {
+            // Activate background grid
+            const grid = document.querySelector('.bg-grid');
+            if (grid) {
+                grid.classList.add('active');
+
+                // Mouse follow effect
+                document.addEventListener('mousemove', (e) => {
+                    const gradient = `radial-gradient(circle at ${e.clientX}px ${e.clientY}px, transparent 0%, black 300px)`;
+                    grid.style.webkitMaskImage = gradient;
+                    grid.style.maskImage = gradient;
+                });
+            }
+
             // Initialize particles
             if (window.particlesJS) {
                 particlesJS('particles-js', {
@@ -206,7 +219,12 @@
             if (session?.user) {
                 currentUser = session.user;
                 accessToken = session.access_token;
-                await loadUserSettings();
+
+                // Load settings to get premium status
+                const premiumStatus = await loadUserSettings();
+
+                // Update nav with user menu
+                await showUserNav(session.user, premiumStatus);
             } else {
                 elements.authRequired.classList.remove('hidden');
             }
@@ -215,6 +233,101 @@
             elements.manageSubscriptionBtn.addEventListener('click', handleManageSubscription);
             elements.deleteAccountBtn.addEventListener('click', handleDeleteAccount);
         });
+
+        async function showUserNav(user, isPremium = false) {
+            // Render subscription menu item based on premium status
+            const subscriptionMenuItem = isPremium
+                ? `<div class="user-menu-item" style="cursor: default; opacity: 0.7;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                        <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                    </svg>
+                    <span style="color: #22c55e;">● Premium Account</span>
+                </div>`
+                : `<button class="user-menu-item" id="subscription-menu-btn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                        <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                    </svg>
+                    Subscription
+                </button>`;
+
+            elements.navAuth.innerHTML = `
+                <div class="user-menu">
+                    <button class="user-menu-trigger" id="user-menu-trigger">
+                        <span class="user-email">${user.email}</span>
+                        <svg class="user-menu-arrow" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                            <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <div class="user-menu-dropdown" id="user-menu-dropdown">
+                        <a href="/generate.html" class="user-menu-item">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 5v14M5 12h14"></path>
+                            </svg>
+                            Generate Modpack
+                        </a>
+                        <div class="user-menu-divider"></div>
+                        ${subscriptionMenuItem}
+                        <a href="/settings.html" class="user-menu-item">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .67.39 1.27 1 1.51H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                            </svg>
+                            Settings
+                        </a>
+                        <div class="user-menu-divider"></div>
+                        <button class="user-menu-item" id="logout-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                <polyline points="16 17 21 12 16 7"></polyline>
+                                <line x1="21" y1="12" x2="9" y2="12"></line>
+                            </svg>
+                            Log Out
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            // Setup dropdown toggle
+            const menuTrigger = document.getElementById('user-menu-trigger');
+            const menuDropdown = document.getElementById('user-menu-dropdown');
+
+            menuTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                menuDropdown.classList.toggle('open');
+                menuTrigger.classList.toggle('open');
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.user-menu')) {
+                    menuDropdown.classList.remove('open');
+                    menuTrigger.classList.remove('open');
+                }
+            });
+
+            // Subscription handler (only if not premium)
+            if (!isPremium) {
+                const subscriptionBtn = document.getElementById('subscription-menu-btn');
+                if (subscriptionBtn) {
+                    subscriptionBtn.addEventListener('click', async () => {
+                        // Close dropdown
+                        menuDropdown.classList.remove('open');
+                        menuTrigger.classList.remove('open');
+
+                        // Redirect to generate page for subscription
+                        window.location.href = '/generate.html';
+                    });
+                }
+            }
+
+            // Logout handler
+            document.getElementById('logout-btn').addEventListener('click', async () => {
+                await signOut();
+                window.location.href = '/';
+            });
+        }
 
         async function loadUserSettings() {
             elements.settingsContent.classList.remove('hidden');
@@ -248,9 +361,13 @@
 
                 elements.subscriptionInfo.classList.add('hidden');
                 elements.subscriptionActions.classList.remove('hidden');
+
+                // Return premium status for nav
+                return data.premium_enabled || false;
             } catch (error) {
                 console.error('Error loading user settings:', error);
                 elements.subscriptionInfo.textContent = 'Failed to load subscription information.';
+                return false;
             }
         }
 
