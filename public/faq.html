@@ -29,8 +29,7 @@
                 <a href="/faq.html" class="nav-link">FAQ</a>
             </div>
             <div class="nav-links auth-loading" id="nav-auth">
-                <a href="/login.html" class="btn-login">Login</a>
-                <a href="/signup.html" class="btn-signup">Sign Up</a>
+                <!-- Will be populated by JS based on auth state -->
             </div>
         </div>
     </nav>
@@ -177,17 +176,17 @@
             const navAuth = document.getElementById('nav-auth');
 
             if (!initialized) {
-                // Show nav even if auth fails
+                // Show login/signup when auth not configured
+                navAuth.innerHTML = `
+                    <a href="/login.html" class="btn-login">Login</a>
+                    <a href="/signup.html" class="btn-signup">Sign Up</a>
+                `;
                 navAuth.classList.remove('auth-loading');
                 navAuth.classList.add('auth-ready');
                 return;
             }
 
             const session = await getSession();
-
-            // Remove loading state
-            navAuth.classList.remove('auth-loading');
-            navAuth.classList.add('auth-ready');
 
             if (session?.user) {
                 // Check premium status
@@ -283,7 +282,17 @@
                     await signOut();
                     window.location.reload();
                 });
+            } else {
+                // Show login/signup buttons when not logged in
+                navAuth.innerHTML = `
+                    <a href="/login.html" class="btn-login">Login</a>
+                    <a href="/signup.html" class="btn-signup">Sign Up</a>
+                `;
             }
+
+            // Show nav after content is updated (prevents flash of wrong content)
+            navAuth.classList.remove('auth-loading');
+            navAuth.classList.add('auth-ready');
 
             async function checkPremiumStatus(accessToken) {
                 if (!accessToken) return false;

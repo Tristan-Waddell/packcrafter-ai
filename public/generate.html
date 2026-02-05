@@ -29,8 +29,7 @@
                 <a href="/faq.html" class="nav-link">FAQ</a>
             </div>
             <div class="nav-links auth-loading" id="nav-auth">
-                <a href="/login.html" class="btn-login">Login</a>
-                <a href="/signup.html" class="btn-signup">Sign Up</a>
+                <!-- Will be populated by JS based on auth state -->
             </div>
         </div>
     </nav>
@@ -352,6 +351,11 @@
             const initialized = await initializeSupabase();
 
             if (!initialized) {
+                // Show login/signup when auth not configured
+                elements.navAuth.innerHTML = `
+                    <a href="/login.html" class="btn-login">Login</a>
+                    <a href="/signup.html" class="btn-signup">Sign Up</a>
+                `;
                 elements.navAuth.classList.remove('auth-loading');
                 elements.navAuth.classList.add('auth-ready');
                 elements.authLoading.classList.add('hidden');
@@ -361,10 +365,6 @@
 
             // Check session
             const session = await getSession();
-
-            // Update nav
-            elements.navAuth.classList.remove('auth-loading');
-            elements.navAuth.classList.add('auth-ready');
 
             if (session?.user) {
                 currentUser = session.user;
@@ -379,9 +379,18 @@
                 // Hide loading spinner
                 elements.authLoading.classList.add('hidden');
             } else {
+                // Show login/signup buttons when not logged in
+                elements.navAuth.innerHTML = `
+                    <a href="/login.html" class="btn-login">Login</a>
+                    <a href="/signup.html" class="btn-signup">Sign Up</a>
+                `;
                 elements.authLoading.classList.add('hidden');
                 elements.authRequired.classList.remove('hidden');
             }
+
+            // Show nav after content is updated (prevents flash of wrong content)
+            elements.navAuth.classList.remove('auth-loading');
+            elements.navAuth.classList.add('auth-ready');
 
             // Listen for auth state changes
             onAuthStateChange(async (event, session) => {
@@ -400,6 +409,13 @@
                 } else {
                     currentUser = null;
                     accessToken = null;
+
+                    // Show login/signup buttons when logged out
+                    elements.navAuth.innerHTML = `
+                        <a href="/login.html" class="btn-login">Login</a>
+                        <a href="/signup.html" class="btn-signup">Sign Up</a>
+                    `;
+
                     elements.authLoading.classList.add('hidden');
                     elements.authRequired.classList.remove('hidden');
                     elements.generationContainer.classList.add('hidden');

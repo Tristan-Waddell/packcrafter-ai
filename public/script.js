@@ -147,8 +147,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (!initialized) {
     console.warn('Supabase not configured on server');
-    // Still show nav in ready state
+    // Show login/signup buttons when Supabase not configured
     if (elements.navAuth) {
+      elements.navAuth.innerHTML = `
+        <a href="/login.html" class="btn-login">Login</a>
+        <a href="/signup.html" class="btn-signup">Sign Up</a>
+      `;
       elements.navAuth.classList.remove('auth-loading');
       elements.navAuth.classList.add('auth-ready');
     }
@@ -241,10 +245,6 @@ function updateUIForAuthState(isLoggedIn, isPremium = false) {
     console.error('[Auth] navAuth element not found!');
     return;
   }
-
-  // Remove loading state and show nav
-  elements.navAuth.classList.remove('auth-loading');
-  elements.navAuth.classList.add('auth-ready');
 
   if (isLoggedIn && currentUser) {
     console.log('[Auth] Showing user email in nav:', currentUser.email);
@@ -356,6 +356,10 @@ function updateUIForAuthState(isLoggedIn, isPremium = false) {
       elements.generateCtaBtn.textContent = 'Get Started';
     }
   }
+
+  // Show nav after content is updated (prevents flash of wrong content)
+  elements.navAuth.classList.remove('auth-loading');
+  elements.navAuth.classList.add('auth-ready');
 }
 
 async function handleLogout() {
