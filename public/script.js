@@ -164,6 +164,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 // Authentication
 // ============================================================================
 
+/**
+ * Check if user has premium subscription
+ */
+async function checkPremiumStatus(token) {
+  if (!token) return false;
+  try {
+    const response = await fetch('/api/me', {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!response.ok) return false;
+    const data = await response.json();
+    return data.premium_enabled || false;
+  } catch (error) {
+    console.error('[Auth] Error checking premium status:', error);
+    return false;
+  }
+}
+
 async function initializeAuth() {
   console.log('[Auth] Initializing auth...');
 
@@ -184,7 +202,10 @@ async function initializeAuth() {
       currentUser = session.user;
       accessToken = session.access_token;
       console.log('[Auth] User logged in:', currentUser.email);
-      updateUIForAuthState(true);
+
+      // Check premium status
+      const isPremium = await checkPremiumStatus(accessToken);
+      updateUIForAuthState(true, isPremium);
     } else {
       console.log('[Auth] No active session, showing login/signup');
       updateUIForAuthState(false);
@@ -197,7 +218,10 @@ async function initializeAuth() {
       if (session?.user) {
         currentUser = session.user;
         accessToken = session.access_token;
-        updateUIForAuthState(true);
+
+        // Check premium status
+        const isPremium = await checkPremiumStatus(accessToken);
+        updateUIForAuthState(true, isPremium);
       } else {
         currentUser = null;
         accessToken = null;
@@ -210,8 +234,8 @@ async function initializeAuth() {
   }
 }
 
-function updateUIForAuthState(isLoggedIn) {
-  console.log('[Auth] Updating UI for auth state:', isLoggedIn ? 'logged in' : 'logged out');
+function updateUIForAuthState(isLoggedIn, isPremium = false) {
+  console.log('[Auth] Updating UI for auth state:', isLoggedIn ? 'logged in' : 'logged out', isPremium ? '(premium)' : '(free)');
 
   if (!elements.navAuth) {
     console.error('[Auth] navAuth element not found!');
@@ -224,6 +248,24 @@ function updateUIForAuthState(isLoggedIn) {
 
   if (isLoggedIn && currentUser) {
     console.log('[Auth] Showing user email in nav:', currentUser.email);
+
+    // Render subscription menu item based on premium status
+    const subscriptionMenuItem = isPremium
+      ? `<div class="user-menu-item" style="cursor: default; opacity: 0.7;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
+          </svg>
+          <span style="color: #22c55e;">● Premium Account</span>
+        </div>`
+      : `<button class="user-menu-item" id="subscription-menu-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
+          </svg>
+          Subscription
+        </button>`;
+
     // Show user dropdown menu in nav
     elements.navAuth.innerHTML = `
       <div class="user-menu">
@@ -241,20 +283,13 @@ function updateUIForAuthState(isLoggedIn) {
             Generate Modpack
           </a>
           <div class="user-menu-divider"></div>
-          <div class="user-menu-item" style="cursor: default;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 12H3"></path>
-              <path d="M16 6H3"></path>
-              <path d="M16 18H3"></path>
-            </svg>
-            Subscription & Billing
-          </div>
+          ${subscriptionMenuItem}
           <a href="/settings.html" class="user-menu-item">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="3"></circle>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .67.39 1.27 1 1.51H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
             </svg>
-            User Settings
+            Settings
           </a>
           <div class="user-menu-divider"></div>
           <button class="user-menu-item" id="logout-btn">
@@ -286,6 +321,21 @@ function updateUIForAuthState(isLoggedIn) {
         menuTrigger.classList.remove('open');
       }
     });
+
+    // Subscription handler (only if not premium)
+    if (!isPremium) {
+      const subscriptionBtn = document.getElementById('subscription-menu-btn');
+      if (subscriptionBtn) {
+        subscriptionBtn.addEventListener('click', () => {
+          // Close dropdown
+          menuDropdown.classList.remove('open');
+          menuTrigger.classList.remove('open');
+
+          // Redirect to generate page for subscription
+          window.location.href = '/generate.html';
+        });
+      }
+    }
 
     // Add logout listener
     document.getElementById('logout-btn').addEventListener('click', handleLogout);
