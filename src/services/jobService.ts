@@ -204,5 +204,61 @@ export async function getJobByFilename(
   return data;
 }
 
+/**
+ * Get jobs for user within a date range
+ * @param userId - User ID to get jobs for
+ * @param daysBack - Number of days to look back (default 30)
+ * @param status - Job status to filter by (default 'completed')
+ * @returns Array of jobs within the date range
+ */
+export async function getJobsForUserInRange(
+  userId: string,
+  daysBack: number = 30,
+  status: Job['status'] = 'completed'
+): Promise<Job[]> {
+  const supabase = getAdminClient();
+
+  // Calculate cutoff date
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - daysBack);
+
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('status', status)
+    .gte('created_at', cutoffDate.toISOString())
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error(`[JobService] Failed to get jobs for user ${userId} in range:`, error);
+    return [];
+  }
+
+  return data || [];
+}
+
+/**
+ * Get a single job for editing (with ownership and completeness check)
+ * @param jobId - Job ID to retrieve
+ * @param userId - User ID to verify ownership
+ * @returns The job if found, owned by user, completed, and has report data, null otherwise
+ */
+export async function getJobForEditing(
+  jobId: string,
+  userId: string
+): Promise<Job | null> {
+  const job = await getJobForUser(jobId, userId);
+
+  if (!job || job.status !== 'completed' || !job.report_json) {
+    console.warn(
+      `[JobService] Job ${jobId} is not available for editing (status: ${job?.status}, has report: ${!!job?.report_json})`
+    );
+    return null;
+  }
+
+  return job;
+}
+
 // Re-export Job type for convenience
 export type { Job };

@@ -9,6 +9,7 @@ import { env } from './env';
 import apiRoutes from './api/routes';
 import billingRoutes from './api/billing';
 import userRoutes from './api/user';
+import historyRoutes from './api/history';
 
 const app = express();
 const PORT = parseInt(env.PORT, 10);
@@ -64,10 +65,10 @@ app.use(
 // JSON body parsing for all other routes
 app.use(express.json());
 
-// Rate limiting
+// Rate limiting (more lenient in development)
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // 20 requests per window per IP
+  max: isProduction ? 20 : 100, // 20 requests in production, 100 in development
   message: { error: 'Too many requests, please try again later' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -86,6 +87,7 @@ app.use(express.static(publicRoot));
 // API routes
 app.use('/api/billing', billingRoutes);
 app.use('/api/user', userRoutes);
+app.use('/api/history', historyRoutes);
 app.use('/api', apiRoutes);
 
 // Root route serves the frontend
