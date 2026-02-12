@@ -62,6 +62,9 @@ The next generation of modpack creation. Describe your dream gameplay experience
    - `SUPABASE_SERVICE_ROLE_KEY` - From your Supabase project settings (keep secret!)
    - `MODRINTH_API_KEY` - Optional, for higher rate limits
    - `ALLOWED_ORIGIN` - Not needed in development
+   - `STRIPE_SECRET_KEY`
+   - `STRIPE_WEBHOOK_SECRET`
+   - `STRIPE_PRICE_ID`
 
 5. Run development server:
    ```bash
