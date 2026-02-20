@@ -77,23 +77,37 @@ export async function runDeterministicGeneration(
 ): Promise<DeterministicGenerationResult> {
   const modeConfig = DEFAULT_CONFIG;
 
+  // Scale pipeline parameters from the user's desired mod count.
+  // primaryRatio (0.4) estimates the fraction of the total that are hand-picked
+  // primary mods; the rest come from dependency resolution.
+  const targetPrimary = Math.max(
+    modeConfig.selection.minPrimaryMods,
+    Math.round(desiredTotalMods * modeConfig.selection.primaryRatio),
+  );
+  // More primaries → more theme queries (capped at 12 to avoid API abuse)
+  const effectiveQueriesPerTheme = Math.min(Math.max(5, Math.ceil(targetPrimary / 5)), 12);
+  // Ensure enough candidates: ~3× target primary mods spread across queries
+  const effectiveQueryLimit = Math.max(
+    modeConfig.candidatePool.resultsPerQuery,
+    Math.ceil((targetPrimary * 3) / effectiveQueriesPerTheme),
+  );
+
   const cleanedTheme = await cleanThemeInput(theme);
   console.log(`[Generation] Theme: "${theme}" → "${cleanedTheme}"`);
 
   const intent = interpretTheme(cleanedTheme);
   const allTerms = unique([...intent.pillars, ...intent.secondary, ...extractTerms(cleanedTheme)]);
-  // Cap the number of search queries to what the config allows
-  const themeTerms = allTerms.slice(0, modeConfig.candidatePool.queriesPerTheme);
+  const themeTerms = allTerms.slice(0, effectiveQueriesPerTheme);
 
   console.log(
-    `[Generation] terms: ${themeTerms.length}/${allTerms.length}, queryLimit: ${modeConfig.candidatePool.resultsPerQuery}, target: ${modeConfig.selection.targetPrimaryMods}`
+    `[Generation] modCap: ${desiredTotalMods}, targetPrimary: ${targetPrimary}, queries: ${themeTerms.length}, queryLimit: ${effectiveQueryLimit}`
   );
 
   const candidates = await buildCatalogPool({
     themeTerms,
     mcVersion,
     loader,
-    queryLimit: modeConfig.candidatePool.resultsPerQuery,
+    queryLimit: effectiveQueryLimit,
   });
 
   // Fetch required baseline mods (Sodium, Lithium, FerriteCore, Iris, Mod Menu, etc.)
@@ -114,7 +128,7 @@ export async function runDeterministicGeneration(
 
   const ranked = scoreCatalog(candidates, intent, mcVersion, loader);
   const solved = await solveCatalogSelection(ranked, {
-    targetCount: modeConfig.selection.targetPrimaryMods,
+    targetCount: targetPrimary,
     mcVersion,
     loader,
     providersBySource: {
