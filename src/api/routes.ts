@@ -2,11 +2,8 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import * as path from 'path';
 import * as fs from 'fs';
-import { buildCandidatePool } from '../services/candidateBuilder';
-import { selectMods, fallbackSelection } from '../services/llmSelector';
-import { buildPack } from '../services/packBuilder';
-import { ModLoader, LLMSelectionResult } from '../types';
-import { defaultPipelineConfig } from '../config/pipeline';
+import { ModLoader } from '../types';
+import { runDeterministicGeneration } from '../services/deterministicGeneration';
 import { requireAuth } from '../middleware/auth';
 import { requirePremium } from '../middleware/premium';
 import { getUserProfile } from '../lib/supabase';
@@ -14,6 +11,7 @@ import {
   createJob,
   updateJobStatus,
   getJobByFilename,
+  getJobForUser,
 } from '../services/jobService';
 
 const router = Router();
@@ -23,6 +21,7 @@ const GenerateRequestSchema = z.object({
   theme: z.string().min(3).max(200),
   mcVersion: z.string().regex(/^\d+\.\d+(\.\d+)?$/),
   loader: z.enum(['fabric', 'forge']),
+  modCap: z.number().min(20).max(120).optional().default(50),
 });
 
 // Health check endpoint (public)
@@ -118,10 +117,10 @@ router.post('/generate', requireAuth, requirePremium, async (req: Request, res: 
       return;
     }
 
-    const { theme, mcVersion, loader } = validation.data;
+    const { theme, mcVersion, loader, modCap } = validation.data;
 
     console.log(
-      `[API] Generate request from user ${userId} (${userEmail}): theme="${theme}", mc=${mcVersion}, loader=${loader}`
+      `[API] Generate request from user ${userId} (${userEmail}): theme="${theme}", mc=${mcVersion}, loader=${loader}, modCap=${modCap}`
     );
 
     // Create job record
@@ -136,34 +135,8 @@ router.post('/generate', requireAuth, requirePremium, async (req: Request, res: 
     // Update to processing
     await updateJobStatus(jobId, 'processing');
 
-    // Step 1: Build candidate pool
-    console.log('[API] Step 1/4: Building candidate pool...');
-    const pool = await buildCandidatePool(theme, mcVersion, loader as ModLoader);
-
-    if (pool.candidates.length === 0) {
-      await updateJobStatus(jobId, 'failed');
-      res.status(400).json({
-        success: false,
-        error: 'No compatible mods found for the specified version and loader',
-      });
-      return;
-    }
-
-    // Step 2: LLM selection (with fallback)
-    console.log('[API] Step 2/4: Running LLM selection...');
-    let selection: LLMSelectionResult;
-    let usedFallback = false;
-
-    try {
-      selection = await selectMods(theme, mcVersion, loader as ModLoader, pool);
-    } catch (llmError) {
-      console.warn('[API] LLM selection failed, using fallback:', llmError);
-      selection = fallbackSelection(pool, defaultPipelineConfig.selection.targetPrimaryMods);
-      usedFallback = true;
-    }
-
-    // Step 3: Build pack
-    console.log('[API] Step 3/4: Building pack...');
+    // Step 1-3: Deterministic generation pipeline
+    console.log('[API] Step 1/4: Running deterministic generation pipeline...');
     // Store output in user-specific directory
     const outputDir = path.join(process.cwd(), 'output', userId);
 
@@ -172,23 +145,22 @@ router.post('/generate', requireAuth, requirePremium, async (req: Request, res: 
       fs.mkdirSync(outputDir, { recursive: true });
     }
 
-    const result = await buildPack(
+    const result = await runDeterministicGeneration(
       theme,
       mcVersion,
       loader as ModLoader,
-      pool,
-      selection,
-      outputDir
+      modCap,
+      outputDir,
     );
 
     // Get the filename from the path
-    const artifactFilename = path.basename(result.mrpackPath);
+    const artifactFilename = path.basename(result.artifactPath);
     const artifactPath = `${userId}/${artifactFilename}`;
 
     // Update job with artifact path and report
     await updateJobStatus(jobId, 'completed', {
       artifact_path: artifactPath,
-      report_json: result.report as unknown as Record<string, unknown>,
+      report_json: result.report,
     });
 
     // Step 4: Send response
@@ -197,16 +169,16 @@ router.post('/generate', requireAuth, requirePremium, async (req: Request, res: 
 
     res.json({
       success: true,
-      packName: result.report.packName,
+      packName: result.packName,
       downloadUrl: `/api/download/${artifactFilename}`,
       jobId: jobId,
       report: result.report,
       metadata: {
-        candidatesFound: pool.candidates.length,
-        modsSelected: result.report.mods.length,
-        conflictsDetected: result.report.conflicts.length,
+        candidatesFound: result.candidatesFound,
+        modsSelected: result.selectedMods,
+        conflictsDetected: 0,
         generationTimeMs: duration,
-        usedFallbackSelection: usedFallback,
+        usedFallbackSelection: false,
       },
     });
   } catch (error) {
@@ -222,6 +194,43 @@ router.post('/generate', requireAuth, requirePremium, async (req: Request, res: 
     res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Internal server error',
+    });
+  }
+});
+
+// Job status endpoint for async polling
+router.get('/generate/:id', requireAuth, requirePremium, async (req: Request, res: Response) => {
+  try {
+    const job = await getJobForUser(req.params.id, req.user!.id);
+    if (!job) {
+      res.status(404).json({
+        success: false,
+        error: 'Job not found',
+      });
+      return;
+    }
+
+    const filename = job.artifact_path?.split('/')[1];
+    res.json({
+      success: true,
+      job: {
+        id: job.id,
+        status: job.status,
+        createdAt: job.created_at,
+        input: {
+          theme: job.input_theme,
+          mcVersion: job.input_version,
+          loader: job.input_loader,
+        },
+        downloadUrl: filename ? `/api/download/${filename}` : null,
+        report: job.report_json || null,
+      },
+    });
+  } catch (error) {
+    console.error('[API] Failed to fetch job status:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch job status',
     });
   }
 });

@@ -29,6 +29,8 @@ const envSchema = z.object({
 
   // Optional Modrinth API key (recommended for higher rate limits)
   MODRINTH_API_KEY: z.string().optional(),
+  // Optional CurseForge API key (required for CurseForge catalog source)
+  CURSEFORGE_API_KEY: z.string().optional(),
 
   // CORS configuration - required in production
   ALLOWED_ORIGIN: z.string().optional(),

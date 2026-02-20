@@ -8,6 +8,16 @@
     <link rel="icon" type="image/x-icon" href="/assets/logos/packcrafter_ai_128x.png">
     <meta name="description" content="Generate custom Minecraft modpacks with AI">
     <link rel="stylesheet" href="style.css">
+    <style>
+        #mod-cap-slider {
+            width: 100%;
+            accent-color: #22c55e;
+        }
+
+        #mod-cap-slider:focus {
+            outline: none;
+        }
+    </style>
     <!-- Supabase JS SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Mobile Device Detection -->
@@ -144,6 +154,13 @@
                                             <option value="forge">Forge</option>
                                         </select>
                                     </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="mod-cap-slider">
+                                        Target Mod Count: <span id="mod-cap-value" style="color: #22c55e; font-weight: 700;">35</span>
+                                    </label>
+                                    <input type="range" id="mod-cap-slider" min="20" max="120" value="35" step="5">
+                                    <span class="form-hint">Target total mods (approximate, includes dependencies)</span>
                                 </div>
                                 <button type="submit" class="btn-green btn-full" id="generate-btn">
                                     <span class="btn-text">Generate Pack</span>
@@ -320,6 +337,8 @@
             themeInput: document.getElementById('theme-input'),
             versionSelect: document.getElementById('version-select'),
             loaderSelect: document.getElementById('loader-select'),
+            modCapSlider: document.getElementById('mod-cap-slider'),
+            modCapValue: document.getElementById('mod-cap-value'),
             generateBtn: document.getElementById('generate-btn'),
             generationProgress: document.getElementById('generation-progress'),
             stepCandidates: document.getElementById('step-candidates'),
@@ -424,6 +443,11 @@
 
             // Setup form listener
             elements.generateForm.addEventListener('submit', handleGenerate);
+
+            // Update mod cap value display when slider changes
+            elements.modCapSlider.addEventListener('input', (e) => {
+                elements.modCapValue.textContent = e.target.value;
+            });
             elements.downloadBtn.addEventListener('click', handleDownload);
         });
 
@@ -656,6 +680,7 @@
             const theme = elements.themeInput.value.trim();
             const mcVersion = elements.versionSelect.value;
             const loader = elements.loaderSelect.value;
+            const modCap = parseInt(elements.modCapSlider.value, 10);
 
             if (!theme || !mcVersion || !loader) {
                 showError('Please fill in all fields.');
@@ -676,6 +701,7 @@
                         theme,
                         mcVersion,
                         loader,
+                        modCap,
                     }),
                 });
 

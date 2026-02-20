@@ -1,3 +1,5 @@
+import { conflictMap } from './quality';
+
 /**
  * Pipeline Configuration
  * Tunable knobs for the mod selection pipeline
@@ -41,11 +43,6 @@ export interface PipelineConfig {
 
 // Slot-specific target counts
 export interface SlotTargets {
-  performance_core: { min: number; max: number };
-  shaders: { min: number; max: number };
-  ui_config: { min: number; max: number };
-  recipe_viewer: { min: number; max: number };
-  minimap_or_map: { min: number; max: number };
   qol: { min: number; max: number };
   theme_core_content: { min: number; max: number };
   structures_dungeons: { min: number; max: number };
@@ -55,6 +52,8 @@ export interface SlotTargets {
   farming_food: { min: number; max: number };
   progression_skills: { min: number; max: number };
   transport: { min: number; max: number };
+  worldgen: { min: number; max: number };
+  combat: { min: number; max: number };
 }
 
 // Default configuration
@@ -67,9 +66,9 @@ export const defaultPipelineConfig: PipelineConfig = {
   },
 
   selection: {
-    targetPrimaryMods: 40,
-    minPrimaryMods: 25,
-    maxPrimaryMods: 50,
+    targetPrimaryMods: 28,
+    minPrimaryMods: 18,
+    maxPrimaryMods: 36,
   },
 
   dependencies: {
@@ -82,30 +81,27 @@ export const defaultPipelineConfig: PipelineConfig = {
 
   scoring: {
     themeRelevance: 0.25,
-    categoryMatch: 0.20,
-    downloads: 0.15,
-    recency: 0.15,
-    featureRichness: 0.15,
+    categoryMatch: 0.15,
+    downloads: 0.30,  // Increased from 0.15 to favor more popular mods
+    recency: 0.10,
+    featureRichness: 0.10,
     stability: 0.10,
   },
 };
 
 // Default slot targets (will be adjusted by theme)
 export const defaultSlotTargets: SlotTargets = {
-  performance_core: { min: 4, max: 8 },
-  shaders: { min: 1, max: 2 },
-  ui_config: { min: 2, max: 4 },
-  recipe_viewer: { min: 1, max: 2 },
-  minimap_or_map: { min: 1, max: 2 },
-  qol: { min: 4, max: 8 },
-  theme_core_content: { min: 6, max: 12 },
-  structures_dungeons: { min: 3, max: 6 },
-  mobs_bosses: { min: 2, max: 5 },
-  storage: { min: 2, max: 5 },
-  building_decor: { min: 2, max: 6 },
-  farming_food: { min: 1, max: 4 },
+  qol: { min: 3, max: 6 },
+  theme_core_content: { min: 5, max: 10 },
+  structures_dungeons: { min: 2, max: 5 },
+  mobs_bosses: { min: 2, max: 4 },
+  storage: { min: 1, max: 3 },
+  building_decor: { min: 1, max: 4 },
+  farming_food: { min: 1, max: 3 },
   progression_skills: { min: 1, max: 3 },
-  transport: { min: 1, max: 3 },
+  transport: { min: 1, max: 2 },
+  worldgen: { min: 1, max: 3 },
+  combat: { min: 1, max: 3 },
 };
 
 // Theme-specific slot adjustments
@@ -153,7 +149,7 @@ export function getSlotTargetsForTheme(themeType: ThemeType): SlotTargets {
       return {
         ...base,
         structures_dungeons: { min: 4, max: 8 },
-        minimap_or_map: { min: 1, max: 2 },
+        worldgen: { min: 2, max: 4 },
         theme_core_content: { min: 6, max: 10 },
       };
     default:
@@ -194,17 +190,7 @@ export const featureRichKeywords = [
 ];
 
 // Known conflict pairs (slug -> conflicting slugs)
-export const knownConflicts: Record<string, string[]> = {
-  'sodium': ['optifine', 'magnesium'],
-  'iris': ['optifine', 'oculus'],
-  'lithium': ['phosphor'],
-  'xaeros-minimap': ['journeymap', 'voxelmap'],
-  'journeymap': ['xaeros-minimap', 'voxelmap'],
-  'jei': ['rei', 'emi'],
-  'rei': ['jei', 'emi'],
-  'emi': ['jei', 'rei'],
-  'create': ['create-fabric'], // Loader-specific
-};
+export const knownConflicts: Record<string, string[]> = conflictMap;
 
 // Mods that are libraries/APIs (prioritize as optional deps)
 export const libraryMods = [

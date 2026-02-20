@@ -17,7 +17,7 @@ import type { ResolvedMod, ModrinthProject, ModrinthVersion } from '../types';
 // Mock the modrinthClient module
 vi.mock('./modrinthClient', () => ({
   getProject: vi.fn(),
-  getVersions: vi.fn(),
+  getVersionsFiltered: vi.fn(),
   getVersion: vi.fn(),
   getMultipleProjects: vi.fn(),
   getMultipleVersions: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock('./modrinthClient', () => ({
 
 import {
   getProject,
-  getVersions,
+  getVersionsFiltered,
   getVersion,
   getMultipleProjects,
   getMultipleVersions,
@@ -135,7 +135,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-c') return projectC;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         if (id === 'proj-c') return [versionC];
@@ -182,7 +182,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         return [];
@@ -225,7 +225,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         return [];
@@ -267,7 +267,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB]; // Returns incompatible version
         return [];
@@ -315,7 +315,7 @@ describe('DependencyResolverV2', () => {
       vi.mocked(getMultipleVersions).mockResolvedValue([versionRelease]);
       vi.mocked(getProject).mockResolvedValue(projectA);
       // Return versions in "wrong" order to test sorting
-      vi.mocked(getVersions).mockResolvedValue([versionAlpha, versionBeta, versionRelease]);
+      vi.mocked(getVersionsFiltered).mockResolvedValue([versionAlpha, versionBeta, versionRelease]);
       vi.mocked(getVersion).mockResolvedValue(versionRelease);
 
       const resolver = new DependencyResolverV2('1.20.1', 'fabric');
@@ -353,7 +353,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB1, versionB2, versionB3];
         return [];
@@ -397,7 +397,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         return [];
@@ -435,7 +435,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         return [];
@@ -482,7 +482,7 @@ describe('DependencyResolverV2', () => {
         if (optProj) return optProj;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         const optVer = optionalVersions.find((v) => v.project_id === id);
         if (optVer) return [optVer];
@@ -525,7 +525,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-optifine') return projectOptifine;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-sodium') return [versionSodium];
         if (id === 'proj-optifine') return [versionOptifine];
         return [];
@@ -577,7 +577,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         return [];
@@ -624,7 +624,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-c') return projectC;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         if (id === 'proj-c') return [versionC]; // Incompatible version
@@ -683,7 +683,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-d') return projectD;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         if (id === 'proj-c') return [versionC];
@@ -731,7 +731,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         return [];
@@ -776,7 +776,7 @@ describe('DependencyResolverV2', () => {
         if (id === 'proj-b') return projectB;
         throw new Error(`Unknown project: ${id}`);
       });
-      vi.mocked(getVersions).mockImplementation(async (id) => {
+      vi.mocked(getVersionsFiltered).mockImplementation(async (id) => {
         if (id === 'proj-a') return [versionA];
         if (id === 'proj-b') return [versionB];
         return [];

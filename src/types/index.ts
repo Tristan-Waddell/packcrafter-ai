@@ -2,6 +2,7 @@
 
 export type ModLoader = 'fabric' | 'forge';
 export type ModSide = 'client' | 'server' | 'both';
+export type CatalogSource = 'modrinth' | 'curseforge';
 
 export interface ModrinthProject {
   id: string;
@@ -32,6 +33,7 @@ export interface ModrinthSearchHit {
   date_modified: string; // Note: different field name
   project_type: 'mod' | 'modpack' | 'resourcepack' | 'shader';
   icon_url?: string;
+  latest_version?: string; // Version ID of the best matching version for current filters
 }
 
 export interface ModrinthVersion {
@@ -147,6 +149,32 @@ export interface LLMSelectionResult {
   avoid: AvoidEntry[];
 }
 
+export interface SelectionExclusion {
+  slug: string;
+  id?: string;
+  slot?: string;
+  reason: string;
+  stage: 'precheck' | 'validation' | 'conflict' | 'dependency';
+}
+
+export interface SelectionSubstitution {
+  slot: string;
+  from: string;
+  to: string;
+  reason: string;
+}
+
+export interface SelectionReport {
+  targetPrimaryMods: number;
+  initialPicks: number;
+  finalPicks: number;
+  usedLlm: boolean;
+  usedFallback: boolean;
+  exclusions: SelectionExclusion[];
+  substitutions: SelectionSubstitution[];
+  riskFlags: string[];
+}
+
 // Pack Builder Types
 
 export interface ResolvedMod {
@@ -184,7 +212,8 @@ export interface PackManifest {
 export interface PackFile {
   path: string;
   hashes: {
-    sha512: string;
+    sha512?: string;
+    sha1?: string;
   };
   env?: {
     client: 'required' | 'optional' | 'unsupported';
@@ -204,12 +233,103 @@ export interface PackReport {
   llmSelection: LLMSelectionResult;
   conflicts: ConflictEntry[];
   warnings: string[];
+  selectionReport?: SelectionReport;
+}
+
+export interface ThemeIntentProfile {
+  pillars: string[];
+  secondary: string[];
+  banned: string[];
+  weightBias: Record<string, number>;
+}
+
+export interface CatalogDependency {
+  source: CatalogSource;
+  projectId: string;
+  dependencyType: 'required' | 'optional' | 'incompatible' | 'embedded';
+}
+
+export interface CatalogFile {
+  url: string;
+  filename: string;
+  size: number;
+  hashes: {
+    sha512?: string;
+    sha1?: string;
+  };
+}
+
+export interface CatalogMod {
+  source: CatalogSource;
+  id: string;
+  projectId: string;
+  slug: string;
+  title: string;
+  description: string;
+  categories: string[];
+  downloads: number;
+  updatedAt: string;
+  loaders: ModLoader[];
+  gameVersions: string[];
+  side: ModSide;
+  dependencies: CatalogDependency[];
+  file: CatalogFile | null;
+}
+
+export interface DependencyGraph {
+  nodes: Record<string, CatalogMod>;
+  edges: Array<{
+    from: string;
+    to: string;
+    dependencyType: CatalogDependency['dependencyType'];
+  }>;
+}
+
+export interface SolverState {
+  selected: Map<string, CatalogMod>;
+  rejected: Set<string>;
+  dependencyGraph: DependencyGraph;
+  reasons: Record<string, string[]>;
 }
 
 export interface ConflictEntry {
   modA: string;
   modB: string;
   resolution: string;
+}
+
+export interface CrashPreventionReport {
+  packName: string;
+  theme: string;
+  mcVersion: string;
+  loader: ModLoader;
+  generatedAt: string;
+  selectedMods: Array<{
+    slug: string;
+    projectId: string;
+    versionId: string;
+    dependencyType: string;
+    slot: string;
+    isBaseline: boolean;
+  }>;
+  dependencyGraph: {
+    edges: Array<{
+      parentProjectId: string;
+      parentVersionId: string;
+      parentSlug: string;
+      depProjectId: string;
+      depType: string;
+      resolved: boolean;
+      failureReason?: string;
+    }>;
+  };
+  excludedMods: SelectionExclusion[];
+  substitutions: SelectionSubstitution[];
+  riskFlags: string[];
+  validation: {
+    passed: boolean;
+    errors: string[];
+  };
 }
 
 // API Types

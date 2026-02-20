@@ -10,7 +10,16 @@
     "lint": "eslint src/**/*.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "debug:generate": "ts-node --transpile-only --project scripts/tsconfig.json scripts/test-generate.ts"
+  },
+  "vitest": {
+    "test": {
+      "exclude": [
+        "dist/**",
+        "src/dist/**"
+      ]
+    }
   },
   "keywords": [
     "minecraft",

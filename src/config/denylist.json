@@ -1,0 +1,38 @@
+{
+  "projects": [
+    { "slug": "optifine", "reason": "Incompatible with modern performance stacks and causes frequent conflicts" },
+    { "slug": "rei", "reason": "Conflicts with JEI baseline" },
+    { "slug": "roughly-enough-items", "reason": "Conflicts with JEI baseline" },
+    { "slug": "emi", "reason": "Conflicts with JEI baseline" },
+    { "slug": "design_decor", "reason": "Create addon with incompatible Create version requirements" },
+    { "slug": "create-design-n-decor", "reason": "Create addon with incompatible Create version requirements" },
+    { "slug": "idle-boost", "reason": "Requires Java 21 at runtime; incompatible with users on Java 17" },
+    { "slug": "idle_boost", "reason": "Requires Java 21 at runtime; incompatible with users on Java 17" },
+    { "slug": "achiopt", "reason": "Declares broad game_versions on Modrinth but requires 1.20.2+ in fabric.mod.json" },
+    { "slug": "achievement-optimizer", "reason": "Declares broad game_versions on Modrinth but requires 1.20.2+ in fabric.mod.json" },
+    { "slug": "achievements-optimizer", "reason": "Declares broad game_versions on Modrinth but requires 1.20.2+ in fabric.mod.json — actual Modrinth slug (plural)" },
+    { "slug": "ftbqoptimizer", "reason": "Requires FTB Quests (ftbquests) which is not included in theme-based packs" },
+    { "slug": "ftb-quests-optimizer", "reason": "Requires FTB Quests (ftbquests) which is not included in theme-based packs" },
+    { "slug": "technomodel", "reason": "Runtime incompatibility with common 1.20.1 mod combinations" },
+    { "slug": "immersive-machinery", "reason": "Requires immersive_aircraft which is not declared as a Modrinth dependency" },
+    { "slug": "immersive_machinery", "reason": "Requires immersive_aircraft which is not declared as a Modrinth dependency" },
+    { "slug": "irons-spells-n-spellbooks", "reason": "Declares playeranimator and curios as optional on Modrinth but requires them at runtime — causes crash on Forge/magic packs" },
+    { "slug": "irons_spellbooks", "reason": "Internal Fabric mod ID for irons-spells-n-spellbooks — same runtime dep issue" },
+    { "slug": "whymap", "reason": "Duplicate minimap — conflicts with xaeros-minimap baseline; only one minimap should be present" },
+    { "slug": "ore-vein-generation", "reason": "Declares fabric-language-kotlin as optional on Modrinth but requires it at runtime; same optional-but-required dep issue as irons_spellbooks" },
+    { "slug": "ore_veins", "reason": "Internal mod ID for ore-veins — same runtime dep issue" },
+    { "slug": "combat-roll", "reason": "Requires player-animator >= 1.0.2 (release) but only 1.0.2-rc1+1.20 is available for 1.20.1 — Fabric Loader treats RC < release so the constraint always fails" },
+    { "slug": "simply-skills", "reason": "Requires pinned old versions of spell_engine (0.12-0.13 range) and puffish_skills (exactly 0.11.3) that conflict with newer versions of both mods selected by other theme mods" },
+    { "slug": "simplyskills", "reason": "Internal Fabric mod ID for simply-skills — same pinned version conflict issue" },
+    { "slug": "icterine", "reason": "Fatal mixin conflict with cerulean — both attempt @Redirect on AbstractContainerMenuMixin.addSlot at equal priority 1000; icterine loses and throws InjectionError: Critical injection failure" },
+    { "slug": "tales-from-the-void", "reason": "Requires GeckoLib (software.bernie.geckolib) at runtime but does not declare it as a required dependency on Modrinth — NoClassDefFoundError: software/bernie/geckolib/animatable/GeoItem on launch" },
+    { "slug": "voidtales", "reason": "Internal Fabric mod ID for tales-from-the-void — same undeclared GeckoLib dep issue" }
+  ],
+  "versions": [
+    {
+      "project": "create-fabric",
+      "versionPrefix": "6.",
+      "reason": "Create Fabric 6.x is an unofficial fork with a completely different internal class structure (no com.simibubi.create.content.equipment.goggles.IHaveGoggleInformation, no com.simibubi.create.content.kinetics.BlockStressDefaults). All Create addons (createoreexcavation, sliceanddice, etc.) target the official 0.5.x API. Falls back to 0.5.1-f."
+    }
+  ]
+}

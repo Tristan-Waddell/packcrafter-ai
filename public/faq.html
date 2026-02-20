@@ -70,9 +70,20 @@
                 <p style="color: var(--text-secondary); line-height: 1.6; margin: 0;">All mods are sourced exclusively from Modrinth, a trusted open-source mod hosting platform. We never redistribute mod files directly - the .mrpack contains references that your launcher uses to download mods from Modrinth.</p>
             </div>
 
-            <div class="auth-card">
+            <div class="auth-card" style="margin-bottom: 1rem;">
                 <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem;">Can I customize the generated pack?</h2>
                 <p style="color: var(--text-secondary); line-height: 1.6; margin: 0;">Yes! The generated .mrpack is a standard format that can be edited. After importing into your launcher, you can add or remove mods as needed.</p>
+            </div>
+
+            <div class="auth-card" style="border-left: 3px solid #f59e0b; background: linear-gradient(135deg, rgba(245, 158, 11, 0.05) 0%, var(--bg-secondary) 100%);">
+                <h2 style="font-size: 1.1rem; font-weight: 700; color: #f59e0b; margin-bottom: 0.75rem;">⚠️ Disclaimer: Some modpacks will not launch properly</h2>
+                <p style="color: var(--text-secondary); line-height: 1.6; margin: 0 0 0.75rem 0;">Some modpacks may not launch successfully due to incomplete or incorrect dependency metadata provided by mod creators on Modrinth. This is not an issue with <span style="font-weight: 700; color: var(--text-primary);">packcrafter</span><span style="color: #22c55e; font-weight: 700;">.ai</span>, but rather a limitation of the mod ecosystem.</p>
+                <p style="color: var(--text-secondary); line-height: 1.6; margin: 0;"><strong style="color: var(--text-primary);">If your pack doesn't work:</strong></p>
+                <ul style="color: var(--text-secondary); line-height: 1.6; margin: 0.5rem 0 0 1.25rem; padding-left: 0;">
+                    <li>Generate a new pack with a different theme</li>
+                    <li>Manually add any missing mods that appear in crash reports</li>
+                    <li>Check your launcher logs for specific dependency errors</li>
+                </ul>
             </div>
 
             <p style="text-align: center; margin-top: 2rem;">

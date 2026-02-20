@@ -6,9 +6,16 @@ The next generation of modpack creation. Describe your dream gameplay experience
 
 - AI-powered modpack generation based on your description
 - Modrinth integration for trusted mod sourcing
+- Stability-first pipeline with Safe/Standard modes
 - Modern web interface with responsive design
 - Multi-platform vision (starting with Minecraft Java Edition)
 - Supabase authentication and job tracking
+
+## Documentation
+
+- [Implementation Guide](docs/IMPLEMENTATION_SUMMARY.md) - Deterministic generation pipeline details
+- [Deployment Guide](docs/DEPLOYMENT.md) - Production deployment instructions
+- [Cleanup Summary](docs/CLEANUP_SUMMARY.md) - Recent codebase cleanup details
 
 ## Tech Stack
 
@@ -201,6 +208,29 @@ This app includes:
 - `GET /api/versions` - Available Minecraft versions
 - `POST /api/generate` - Generate modpack (requires auth)
 - `GET /api/download/:filename` - Download generated pack (requires auth)
+
+## Stability Modes
+
+The generator now supports two stability modes:
+
+1. Safe (default)
+2. Standard
+
+Safe mode prioritizes stability by selecting fewer, higher-confidence mods, enforcing allowlists, and blocking alpha/beta versions. Standard mode allows more variety with conservative validation.
+
+### Generate Request (Optional `mode`)
+
+```json
+{
+  "theme": "magic adventure",
+  "mcVersion": "1.20.1",
+  "loader": "fabric",
+  "modCap": 35,
+  "mode": "safe"
+}
+```
+
+If `mode` is omitted, the server defaults to `safe`.
 
 ## Troubleshooting
 

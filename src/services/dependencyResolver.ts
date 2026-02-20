@@ -19,12 +19,13 @@ import {
 } from '../types';
 import {
   getProject,
-  getVersions,
+  getVersionsFiltered,
   getVersion,
   getMultipleProjects,
   getMultipleVersions,
 } from './modrinthClient';
 import { knownConflicts, libraryMods } from '../config/pipeline';
+import { getDenylist, getRequiredDepRules, RequiredDepSpec } from '../config/quality';
 
 // ============================================================================
 // Types
@@ -42,14 +43,14 @@ export interface DependencyPolicy {
 }
 
 export const defaultDependencyPolicy: DependencyPolicy = {
-  includeOptional: true,
-  includeRecommended: true,
+  includeOptional: false,        // Optional deps cause excessive API calls; safe mode turns them off
+  includeRecommended: false,
   includeSuggested: false,
-  maxOptionalDepsTotal: 50,
-  maxOptionalDepsPerMod: 6,
+  maxOptionalDepsTotal: 20,      // Hard cap to prevent runaway dependency tree fetching
+  maxOptionalDepsPerMod: 3,      // At most 3 optional deps pulled per mod
   preferLibraries: true,
   allowBetaVersions: true,
-  allowAlphaVersions: false,
+  allowAlphaVersions: false,     // Alpha versions are unstable; skip them
 };
 
 export interface ResolvedVersion {
@@ -141,9 +142,20 @@ interface CacheEntry<T> {
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
+const DENYLIST = getDenylist();
+
+function normalizeSlug(value: string): string {
+  return value.trim().toLowerCase().replace(/_/g, '-');
+}
+
+// Baseline mod slugs (always included, check for conflicts with these)
+const BASELINE_MODS = [
+  'sodium', 'lithium', 'ferrite-core', 'indium', 'iris', 'modmenu',
+  'jei', 'xaeros-minimap', 'embeddium', 'oculus', 'rubidium'
+];
+
 class ApiCache {
   private projectCache = new Map<string, CacheEntry<ModrinthProject>>();
-  private versionsCache = new Map<string, CacheEntry<ModrinthVersion[]>>();
   private versionCache = new Map<string, CacheEntry<ModrinthVersion>>();
   private compatibleVersionCache = new Map<string, CacheEntry<ModrinthVersion | null>>();
 
@@ -162,18 +174,6 @@ class ApiCache {
     this.stats.misses++;
     const data = await getProject(projectId);
     this.projectCache.set(projectId, { data, fetchedAt: Date.now() });
-    return data;
-  }
-
-  async getVersions(projectId: string): Promise<ModrinthVersion[]> {
-    const cached = this.versionsCache.get(projectId);
-    if (this.isValid(cached)) {
-      this.stats.hits++;
-      return cached.data;
-    }
-    this.stats.misses++;
-    const data = await getVersions(projectId);
-    this.versionsCache.set(projectId, { data, fetchedAt: Date.now() });
     return data;
   }
 
@@ -201,29 +201,34 @@ class ApiCache {
       return cached.data;
     }
     this.stats.misses++;
+    // Use server-side filtering — returns only 1-3 compatible versions instead of
+    // the full 20-50 version history that the old getVersions() call returned.
     const data = await this.pickBestCompatibleVersion(projectId, mcVersion, loader);
     this.compatibleVersionCache.set(key, { data, fetchedAt: Date.now() });
     return data;
   }
 
   /**
-   * Pick the best compatible version following strict rules:
-   * 1. Must include mcVersion in game_versions and loader in loaders
-   * 2. Prefer release > beta > alpha
-   * 3. Prefer most recently published compatible version
+   * Pick the best compatible version using server-side filtering.
+   * Returns 1-3 compatible results instead of fetching the full 20-50 version history.
+   * Applies a local compatibility guard as a defensive check against API edge cases.
    */
   private async pickBestCompatibleVersion(
     projectId: string,
     mcVersion: string,
     loader: ModLoader
   ): Promise<ModrinthVersion | null> {
-    const versions = await this.getVersions(projectId);
+    // getVersionsFiltered fetches only versions matching mcVersion + loader server-side.
+    // This is 10-50x cheaper than getVersions() which returns the full version history.
+    const versions = await getVersionsFiltered(projectId, mcVersion, loader);
 
-    // Filter compatible versions
+    if (versions.length === 0) return null;
+
+    // Require exact MC version match — Modrinth may return "1.20" versions for "1.20.1"
+    // queries, but Fabric Loader enforces strict ranges. Accepting partial matches causes
+    // "incompatible mods" launch errors in Prism/MultiMC.
     const compatible = versions.filter((v) => {
-      const hasVersion =
-        v.game_versions.includes(mcVersion) ||
-        v.game_versions.some((gv) => gv.startsWith(mcVersion) || mcVersion.startsWith(gv));
+      const hasVersion = v.game_versions.includes(mcVersion);
       const hasLoader = v.loaders.map((l) => l.toLowerCase()).includes(loader.toLowerCase());
       return hasVersion && hasLoader;
     });
@@ -233,34 +238,25 @@ class ApiCache {
     // Score each version for ranking
     const scored = compatible.map((v) => {
       let score = 0;
-      const versionLower = v.version_number.toLowerCase();
-      const nameLower = v.name.toLowerCase();
-      const text = versionLower + ' ' + nameLower;
+      const text = v.version_number.toLowerCase() + ' ' + v.name.toLowerCase();
 
-      // Release type scoring (higher is better)
       if (text.includes('alpha')) {
         score -= 200;
       } else if (text.includes('beta') || text.includes('pre') || text.includes('rc') || text.includes('snapshot')) {
         score -= 100;
       } else {
-        score += 100; // Release versions get a bonus
+        score += 100;
       }
 
-      // Exact MC version match is better than partial
       if (v.game_versions.includes(mcVersion)) {
         score += 50;
       }
 
-      // Recency bonus (newer is better, within compatible set)
-      const publishDate = new Date(v.date_published).getTime();
-      score += publishDate / (1000 * 60 * 60 * 24); // Days since epoch as tiebreaker
-
+      score += new Date(v.date_published).getTime() / (1000 * 60 * 60 * 24);
       return { version: v, score };
     });
 
-    // Sort by score descending
     scored.sort((a, b) => b.score - a.score);
-
     return scored[0].version;
   }
 
@@ -317,6 +313,7 @@ export class DependencyResolverV2 {
   // Stats
   private repairAttempts = 0;
   private repairSuccesses = 0;
+  private forcedDeps: Array<{ parentSlug: string; depSlug: string; minVersion?: string }> = [];
 
   constructor(
     mcVersion: string,
@@ -337,6 +334,9 @@ export class DependencyResolverV2 {
 
     // Phase 1: Add primary mods to resolved set
     await this.addPrimaryMods(initialMods);
+
+    // Phase 1.5: Apply forced dependency overrides
+    await this.applyForcedDependencies();
 
     // Phase 2: BFS dependency resolution
     await this.resolveDependencies();
@@ -394,6 +394,163 @@ export class DependencyResolverV2 {
         });
       }
     }
+  }
+
+  /**
+   * Apply forced dependency overrides for mods that do not declare deps reliably.
+   */
+  private async applyForcedDependencies(): Promise<void> {
+    const rules = getRequiredDepRules().rules || [];
+    if (rules.length === 0) return;
+
+    for (const resolved of this.resolvedByProjectId.values()) {
+      if (resolved.dependencyType !== 'primary') continue;
+
+      const rule = rules.find(
+        (r) => normalizeSlug(r.mod) === normalizeSlug(resolved.project.slug)
+      );
+      if (!rule) continue;
+
+      for (const req of rule.requires) {
+        await this.resolveForcedDependency(resolved, req);
+      }
+    }
+  }
+
+  private async resolveForcedDependency(
+    parent: ResolvedVersion,
+    req: RequiredDepSpec
+  ): Promise<void> {
+    try {
+      const depProject = await this.resolveProjectBySlug(req.slug);
+      const depProjectId = depProject.id;
+
+      if (this.resolvedByProjectId.has(depProjectId)) {
+        return;
+      }
+
+      const version = (req.minVersion || req.maxVersionExclusive)
+        ? await this.pickBestCompatibleVersionWithRange(
+            depProjectId,
+            req.minVersion,
+            req.maxVersionExclusive
+          )
+        : await this.cache.getCompatibleVersion(depProjectId, this.mcVersion, this.loader);
+
+      if (!version) {
+        this.failures.push({
+          projectId: depProjectId,
+          slug: depProject.slug,
+          requiredBy: parent.project.slug,
+          reason: `Forced dependency missing: ${req.slug} ${req.minVersion ? `(min ${req.minVersion})` : ''}`,
+          attemptedRepair: false,
+        });
+        return;
+      }
+
+      const resolved: ResolvedVersion = {
+        projectId: depProjectId,
+        versionId: version.id,
+        version,
+        project: depProject,
+        dependencyType: 'required',
+        pulledBy: parent.projectId,
+        depth: parent.depth + 1,
+      };
+
+      this.resolvedByProjectId.set(depProjectId, resolved);
+      this.visitedVersionIds.add(version.id);
+      this.forcedDeps.push({
+        parentSlug: parent.project.slug,
+        depSlug: depProject.slug,
+        minVersion: req.minVersion,
+      });
+    } catch (error) {
+      this.failures.push({
+        projectId: req.slug,
+        slug: req.slug,
+        requiredBy: parent.project.slug,
+        reason: `Forced dependency fetch failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        attemptedRepair: false,
+      });
+    }
+  }
+
+  private async resolveProjectBySlug(slug: string): Promise<ModrinthProject> {
+    const candidates = [
+      slug,
+      slug.replace(/_/g, '-'),
+      slug.replace(/-/g, '_'),
+    ];
+    const tried = new Set<string>();
+
+    for (const candidate of candidates) {
+      const key = candidate.trim();
+      if (!key || tried.has(key)) continue;
+      tried.add(key);
+      try {
+        return await this.cache.getProject(key);
+      } catch {
+        // try next
+      }
+    }
+
+    // Final attempt: use the original slug
+    return await this.cache.getProject(slug);
+  }
+
+  private async pickBestCompatibleVersionWithRange(
+    projectId: string,
+    minVersion?: string,
+    maxVersionExclusive?: string
+  ): Promise<ModrinthVersion | null> {
+    const versions = await getVersionsFiltered(projectId, this.mcVersion, this.loader);
+    const compatible = versions.filter((v) => {
+      const hasVersion = v.game_versions.includes(this.mcVersion); // Exact match only
+      const hasLoader = v.loaders.map((l) => l.toLowerCase()).includes(this.loader.toLowerCase());
+      return hasVersion && hasLoader;
+    });
+
+    if (compatible.length === 0) return null;
+
+    const filtered = compatible.filter((v) => {
+      if (minVersion && this.compareVersionNumbers(v.version_number, minVersion) < 0) {
+        return false;
+      }
+      if (maxVersionExclusive && this.compareVersionNumbers(v.version_number, maxVersionExclusive) >= 0) {
+        return false;
+      }
+      return true;
+    });
+
+    const candidates = filtered.length > 0 ? filtered : compatible;
+
+    const scored = candidates.map((v) => {
+      let score = 0;
+      const versionLower = v.version_number.toLowerCase();
+      const nameLower = v.name.toLowerCase();
+      const text = versionLower + ' ' + nameLower;
+
+      if (text.includes('alpha')) {
+        score -= 200;
+      } else if (text.includes('beta') || text.includes('pre') || text.includes('rc') || text.includes('snapshot')) {
+        score -= 100;
+      } else {
+        score += 100;
+      }
+
+      if (v.game_versions.includes(this.mcVersion)) {
+        score += 50;
+      }
+
+      const publishDate = new Date(v.date_published).getTime();
+      score += publishDate / (1000 * 60 * 60 * 24);
+
+      return { version: v, score };
+    });
+
+    scored.sort((a, b) => b.score - a.score);
+    return scored[0].version;
   }
 
   /**
@@ -572,6 +729,57 @@ export class DependencyResolverV2 {
       // Get project info
       const project = await this.cache.getProject(dep.project_id);
 
+      // Check if mod is denylisted
+      const projectSlugLower = project.slug.toLowerCase();
+      if (DENYLIST.projects.some((p) => normalizeSlug(p.slug) === normalizeSlug(projectSlugLower))) {
+        if (depType === 'required') {
+          this.failures.push({
+            projectId: dep.project_id,
+            slug: project.slug,
+            requiredBy: parentSlug,
+            reason: `Denylisted mod: ${project.slug}`,
+            attemptedRepair: false,
+          });
+        }
+        return null;
+      }
+
+      // Check if mod conflicts with any baseline mod
+      for (const baselineMod of BASELINE_MODS) {
+        const baselineConflicts = knownConflicts[baselineMod];
+        if (baselineConflicts?.some(c => c.toLowerCase() === projectSlugLower)) {
+          if (depType === 'required') {
+            this.failures.push({
+              projectId: dep.project_id,
+              slug: project.slug,
+              requiredBy: parentSlug,
+              reason: `Conflicts with baseline mod "${baselineMod}": ${project.slug}`,
+              attemptedRepair: false,
+            });
+          }
+          return null;
+        }
+      }
+
+      // Check if any of this mod's known conflicts match a baseline mod
+      const projectConflicts = knownConflicts[projectSlugLower];
+      if (projectConflicts) {
+        for (const baselineMod of BASELINE_MODS) {
+          if (projectConflicts.some(c => c.toLowerCase() === baselineMod.toLowerCase())) {
+            if (depType === 'required') {
+              this.failures.push({
+                projectId: dep.project_id,
+                slug: project.slug,
+                requiredBy: parentSlug,
+                reason: `Known to conflict with baseline mod "${baselineMod}": ${project.slug}`,
+                attemptedRepair: false,
+              });
+            }
+            return null;
+          }
+        }
+      }
+
       // Get compatible version
       const version = await this.cache.getCompatibleVersion(
         dep.project_id,
@@ -586,6 +794,25 @@ export class DependencyResolverV2 {
             slug: project.slug,
             requiredBy: parentSlug,
             reason: `No compatible version for MC ${this.mcVersion} + ${this.loader}`,
+            attemptedRepair: false,
+          });
+        }
+        return null;
+      }
+
+      // Denylisted version check
+      const denylistedVersion = DENYLIST.versions.some(
+        (entry) =>
+          entry.project.toLowerCase() === project.slug.toLowerCase() &&
+          entry.version.toLowerCase() === version.version_number.toLowerCase()
+      );
+      if (denylistedVersion) {
+        if (depType === 'required') {
+          this.failures.push({
+            projectId: dep.project_id,
+            slug: project.slug,
+            requiredBy: parentSlug,
+            reason: `Denylisted version: ${version.version_number}`,
             attemptedRepair: false,
           });
         }
@@ -719,6 +946,30 @@ export class DependencyResolverV2 {
    */
   private isLibraryMod(slug: string): boolean {
     return libraryMods.some((lib) => slug.toLowerCase().includes(lib.toLowerCase()));
+  }
+
+  /**
+   * Compare version strings using numeric dot segments.
+   * Returns 1 if a > b, -1 if a < b, 0 if equal/unknown.
+   */
+  private compareVersionNumbers(a: string, b: string): number {
+    const parse = (value: string) =>
+      value
+        .split(/[^0-9]+/)
+        .filter(Boolean)
+        .map((n) => parseInt(n, 10));
+
+    const aParts = parse(a);
+    const bParts = parse(b);
+    const len = Math.max(aParts.length, bParts.length);
+
+    for (let i = 0; i < len; i++) {
+      const av = aParts[i] ?? 0;
+      const bv = bParts[i] ?? 0;
+      if (av > bv) return 1;
+      if (av < bv) return -1;
+    }
+    return 0;
   }
 
   /**
