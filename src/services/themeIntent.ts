@@ -1,4 +1,6 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { ThemeIntentProfile } from '../types';
+import { env } from '../env';
 
 const STOP_WORDS = new Set([
   'a',
@@ -37,6 +39,27 @@ function normalizeTheme(theme: string): string[] {
 
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
+}
+
+export async function cleanThemeInput(rawTheme: string): Promise<string> {
+  try {
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const message = await client.messages.create({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 60,
+      messages: [
+        {
+          role: 'user',
+          content: `Extract only the core content/theme keywords from this Minecraft modpack request. Remove all filler phrases ("I want", "can you make", "please", "a modpack with", "generate me", "create", "that has", etc.) and fix obvious typos. Return only the relevant theme words as a short space-separated string with no punctuation.\n\nInput: ${rawTheme}`,
+        },
+      ],
+    });
+    const cleaned = (message.content[0] as { text: string }).text.trim();
+    return cleaned.length >= 3 ? cleaned : rawTheme;
+  } catch {
+    // Never fail the pipeline over a cleanup step
+    return rawTheme;
+  }
 }
 
 export function interpretTheme(theme: string): ThemeIntentProfile {

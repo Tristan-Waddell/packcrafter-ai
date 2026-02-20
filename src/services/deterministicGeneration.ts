@@ -6,7 +6,7 @@ import {
 } from './catalogBuilder';
 import { scoreCatalog } from './deterministicScoring';
 import { solveCatalogSelection } from './constraintSolver';
-import { interpretTheme } from './themeIntent';
+import { interpretTheme, cleanThemeInput } from './themeIntent';
 import { buildCatalogPack } from './catalogPackBuilder';
 import { DEFAULT_CONFIG } from '../config/modes';
 import { getBaselinePerformance } from '../config/quality';
@@ -77,8 +77,11 @@ export async function runDeterministicGeneration(
 ): Promise<DeterministicGenerationResult> {
   const modeConfig = DEFAULT_CONFIG;
 
-  const intent = interpretTheme(theme);
-  const allTerms = unique([...intent.pillars, ...intent.secondary, ...extractTerms(theme)]);
+  const cleanedTheme = await cleanThemeInput(theme);
+  console.log(`[Generation] Theme: "${theme}" → "${cleanedTheme}"`);
+
+  const intent = interpretTheme(cleanedTheme);
+  const allTerms = unique([...intent.pillars, ...intent.secondary, ...extractTerms(cleanedTheme)]);
   // Cap the number of search queries to what the config allows
   const themeTerms = allTerms.slice(0, modeConfig.candidatePool.queriesPerTheme);
 
