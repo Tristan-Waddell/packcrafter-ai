@@ -804,7 +804,12 @@ export class DependencyResolverV2 {
       const denylistedVersion = DENYLIST.versions.some(
         (entry) =>
           entry.project.toLowerCase() === project.slug.toLowerCase() &&
-          entry.version.toLowerCase() === version.version_number.toLowerCase()
+          (
+            (entry.version !== undefined &&
+              entry.version.toLowerCase() === version.version_number.toLowerCase()) ||
+            (entry.versionPrefix !== undefined &&
+              version.version_number.toLowerCase().startsWith(entry.versionPrefix.toLowerCase()))
+          )
       );
       if (denylistedVersion) {
         if (depType === 'required') {
