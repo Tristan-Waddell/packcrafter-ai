@@ -96,7 +96,7 @@ export function interpretTheme(theme: string): ThemeIntentProfile {
     .filter(Boolean);
 
   return {
-    pillars: unique(fallbackPillar),
+    pillars: unique(pillars),
     secondary: unique(secondary),
     banned: unique(banned),
     weightBias,
