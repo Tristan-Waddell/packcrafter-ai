@@ -77,19 +77,20 @@ export async function runDeterministicGeneration(
 ): Promise<DeterministicGenerationResult> {
   const modeConfig = DEFAULT_CONFIG;
 
-  // Scale pipeline parameters from the user's desired mod count.
-  // primaryRatio (0.4) estimates the fraction of the total that are hand-picked
-  // primary mods; the rest come from dependency resolution.
+  // Scale candidate pool from desiredTotalMods directly.
+  // We need roughly 2× the target in candidates to absorb denylist hits,
+  // failed dep resolution, and cross-query duplicates (popular mods appear in
+  // multiple search results). Modrinth allows up to 100 hits per query; we cap at 50.
+  const targetCandidates = Math.ceil(desiredTotalMods * 2);
+  // More queries → more topical diversity (each term surfaces different mods)
+  const effectiveQueriesPerTheme = Math.min(Math.max(5, Math.ceil(targetCandidates / 20)), 12);
+  // Per-query limit: spread targetCandidates evenly, minimum 15, maximum 50
+  const effectiveQueryLimit = Math.min(50, Math.max(15, Math.ceil(targetCandidates / effectiveQueriesPerTheme)));
+
+  // Used only for logging — ~40% of total are hand-picked primaries, rest are deps
   const targetPrimary = Math.max(
     modeConfig.selection.minPrimaryMods,
     Math.round(desiredTotalMods * modeConfig.selection.primaryRatio),
-  );
-  // More primaries → more theme queries (capped at 12 to avoid API abuse)
-  const effectiveQueriesPerTheme = Math.min(Math.max(5, Math.ceil(targetPrimary / 5)), 12);
-  // Ensure enough candidates: ~3× target primary mods spread across queries
-  const effectiveQueryLimit = Math.max(
-    modeConfig.candidatePool.resultsPerQuery,
-    Math.ceil((targetPrimary * 3) / effectiveQueriesPerTheme),
   );
 
   const cleanedTheme = await cleanThemeInput(theme);
@@ -100,7 +101,7 @@ export async function runDeterministicGeneration(
   const themeTerms = allTerms.slice(0, effectiveQueriesPerTheme);
 
   console.log(
-    `[Generation] modCap: ${desiredTotalMods}, targetPrimary: ${targetPrimary}, queries: ${themeTerms.length}, queryLimit: ${effectiveQueryLimit}`
+    `[Generation] modCap: ${desiredTotalMods}, targetPrimary: ${targetPrimary}, queries: ${themeTerms.length}, queryLimit: ${effectiveQueryLimit}, targetCandidates: ${targetCandidates}`
   );
 
   const candidates = await buildCatalogPool({
@@ -128,7 +129,10 @@ export async function runDeterministicGeneration(
 
   const ranked = scoreCatalog(candidates, intent, mcVersion, loader);
   const solved = await solveCatalogSelection(ranked, {
-    targetCount: targetPrimary,
+    // Target the full desired total (primaries + deps). The solver counts ALL mods
+    // in state.selected (both hand-picked primaries and auto-resolved dependencies),
+    // so passing targetPrimary here caused the loop to stop at ~44 mods for modCap=100.
+    targetCount: desiredTotalMods,
     mcVersion,
     loader,
     providersBySource: {
