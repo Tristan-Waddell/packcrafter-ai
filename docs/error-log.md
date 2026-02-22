@@ -30,6 +30,123 @@ What was changed (file + line), or "None — auto-recovered" / "Pending".
 
 ---
 
+## Run 2026-02-21 (Batch) — survivality crashes (Runs 4 & 10 — missing yacl3 dep)
+
+**Config:** Run 4: theme="survival hardcore challenge" mc=1.20.1 loader=fabric modCap=40 / Run 10: similar survival theme
+**Report:** `docs/debug-runs/runs 02212026.txt`
+
+**Errors (Prism Launcher):**
+```
+NoClassDefFoundError: dev/isxander/yacl3/api/...
+```
+
+**Root Cause:**
+`survivality` declares `yet-another-config-lib` (yacl3) as `optional` on Modrinth but requires it at runtime.
+Same optional-but-required dependency pattern as irons_spellbooks and ore-vein-generation. yacl3 is not
+included in standard packs and is not a baseline mod.
+
+**Fix Applied:**
+- `denylist.json`: Added `survivality` with reason documenting the undeclared yacl3 runtime requirement.
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-21 (Batch) — factocrafty crashes Forge pack (Run 7 — unresolvable FactoryAPI dep)
+
+**Config:** theme="tech factory automation" mc=1.20.1 loader=forge modCap=80
+**Report:** `docs/debug-runs/runs 02212026.txt`
+
+**Errors (Prism Launcher / mod loader):**
+```
+Missing dependency: FactoryAPI — required by factocrafty
+```
+
+**Root Cause:**
+`factocrafty` requires `FactoryAPI` at runtime but `FactoryAPI` is not available on Modrinth for
+1.20.1/Forge. The dependency chain is completely unresolvable; no version of FactoryAPI can be fetched
+to satisfy the requirement.
+
+**Fix Applied:**
+- `denylist.json`: Added `factocrafty` with reason documenting the unresolvable FactoryAPI dep.
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-21 (Batch) — masa-gadget magiclib version mismatch (Run 9)
+
+**Config:** theme="utility quality-of-life tools" mc=1.20.1 loader=fabric modCap=60
+**Report:** `docs/debug-runs/runs 02212026.txt`
+
+**Errors (Prism Launcher):**
+```
+Mod 'masa-gadget' requires magiclib >= 0.8.784 but 0.8.632 was selected
+```
+
+**Root Cause:**
+`masa-gadget` requires a specific minimum version of `magiclib`, but the constraint solver non-deterministically
+selects between `magiclib 0.8.632` and `0.8.784` depending on what other mods are in the pool. When 0.8.632
+is selected, masa-gadget fails to load. The inconsistency makes this unreliable across runs.
+
+**Fix Applied:**
+- `denylist.json`: Added `masa-gadget` and `masa_gadget_mod` with reason documenting the non-deterministic
+  magiclib version conflict.
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-21 (Batch) — advanced-reborn crashes (Run 11 — undeclared mcpitanlib dep)
+
+**Config:** theme="technology advanced machines" mc=1.20.1 loader=fabric modCap=100
+**Report:** `docs/debug-runs/runs 02212026.txt`
+
+**Errors (Prism Launcher):**
+```
+NoClassDefFoundError: mcpitanlib ...
+```
+
+**Root Cause:**
+`advanced-reborn` requires `mcpitanlib` at runtime but does not declare it as a required dependency on
+Modrinth. Same undeclared-runtime-dep pattern as tales-from-the-void (GeckoLib).
+
+**Fix Applied:**
+- `denylist.json`: Added `advanced-reborn` and `advanced_reborn` (Fabric mod ID).
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-21 (Batch) — biomesyougo + hexal + hex-casting crash (Run 12 — 1.19.2)
+
+**Config:** theme="biomes exploration magic" mc=1.19.2 loader=fabric modCap=60
+**Report:** `docs/debug-runs/runs 02212026.txt`
+
+**Errors (Prism Launcher):**
+```
+NoClassDefFoundError: terrablender ... (biomesyougo)
+cloth-config version constraint: hexal requires 8.2.x, resolved 8.3.x
+```
+
+**Root Cause A — biomesyougo:**
+Oh The Biomes You'll Go (`biomesyougo`) requires TerraBlender at runtime but declares it as `optional`
+on Modrinth. TerraBlender is never fetched, causing a NoClassDefFoundError on launch.
+
+**Root Cause B — hexal/hex-casting:**
+`hexal` and `hex-casting` both depend on `cloth-config` in the `8.2.x` range. On 1.19.2, the resolver
+selects `cloth-config 8.3.x` which is incompatible with both mods' pinned range. This is a version
+constraint conflict that only manifests on 1.19.2.
+
+**Fix Applied:**
+- `denylist.json`: Added `biomesyougo` + `byg` (Fabric mod ID) for undeclared TerraBlender dep.
+- `denylist.json`: Added `hexal`, `hex-casting`, and `hexcasting` (Fabric mod ID) for cloth-config
+  8.2 vs 8.3 version conflict.
+
+**Status:** Fixed via denylist
+
+---
+
 ## Run 2026-02-22 — f-tech-equipment RC version constraint failure
 
 **Config:** theme="tech automation" mc=1.20.1 loader=fabric modCap=120

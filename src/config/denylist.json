@@ -34,7 +34,18 @@
     { "slug": "garnished-stone-automation", "reason": "Requires create @ exactly 0.5.1-f-build.1335+mc1.20.1 (old 'f' fork) but resolver selects 0.5.1-j-build which is an incompatible Create Fabric variant — Fabric Loader constraint failure at launch" },
     { "slug": "garnishedstoneautomation", "reason": "Fabric mod ID for garnished-stone-automation — same Create 'f' vs 'j' fork incompatibility" },
     { "slug": "invocations", "reason": "Requires net.spell_power.api.attributes.CustomEntityAttribute which was removed in spell_power 0.12.0 — NoClassDefFoundError on launch when paired with current spell_power versions" },
-    { "slug": "invoke", "reason": "Fabric mod ID for invocations — same removed spell_power API class crash" }
+    { "slug": "invoke", "reason": "Fabric mod ID for invocations — same removed spell_power API class crash" },
+    { "slug": "survivality", "reason": "Declares yet-another-config-lib (yacl3) as optional on Modrinth but requires it at runtime — NoClassDefFoundError on launch without it; yacl3 is not included in standard packs" },
+    { "slug": "advanced-reborn", "reason": "Requires mcpitanlib at runtime but does not declare it as a Modrinth dependency — NoClassDefFoundError: mcpitanlib on launch" },
+    { "slug": "advanced_reborn", "reason": "Fabric mod ID for advanced-reborn — same undeclared mcpitanlib dep crash" },
+    { "slug": "biomesyougo", "reason": "Oh The Biomes You'll Go requires TerraBlender at runtime but declares it as optional on Modrinth — NoClassDefFoundError: terrablender on launch without explicit TerraBlender inclusion" },
+    { "slug": "byg", "reason": "Fabric mod ID for biomesyougo (Oh The Biomes You'll Go) — same undeclared TerraBlender dep crash" },
+    { "slug": "hexal", "reason": "Requires cloth-config >= 8.2.x but hex-casting pins cloth-config to 8.2.x while the resolver selects 8.3.x on 1.19.2 — version constraint conflict causes launch failure" },
+    { "slug": "hex-casting", "reason": "Pins cloth-config to ~8.2.x range; resolver selects cloth-config 8.3.x on 1.19.2 causing hexal and hex-casting itself to fail — cloth-config version pinning conflict" },
+    { "slug": "hexcasting", "reason": "Fabric mod ID for hex-casting — same cloth-config 8.2 vs 8.3 version pinning conflict" },
+    { "slug": "factocrafty", "reason": "Requires FactoryAPI at runtime but FactoryAPI is not available on Modrinth for 1.20.1/Forge — unresolvable dependency chain on Forge packs" },
+    { "slug": "masa-gadget", "reason": "Requires magiclib but resolver inconsistently selects incompatible magiclib versions (0.8.632 vs 0.8.784) across runs — non-deterministic dependency resolution causes intermittent launch failures" },
+    { "slug": "masa_gadget_mod", "reason": "Fabric mod ID for masa-gadget — same non-deterministic magiclib version conflict" }
   ],
   "versions": [
     {
