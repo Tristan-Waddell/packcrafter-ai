@@ -30,6 +30,58 @@ What was changed (file + line), or "None — auto-recovered" / "Pending".
 
 ---
 
+## Run 2026-02-22 — f-tech-equipment RC version constraint failure
+
+**Config:** theme="tech automation" mc=1.20.1 loader=fabric modCap=120
+**Report:** `docs/debug-runs/run-2026-02-22-00-49-23-report.json`
+
+**Errors:**
+- Fabric Loader: `HARD_DEP_NO_CANDIDATE f_tech_equipment 1.0-rc.11 {depends f_tech_core @ [>=2.0-rc.3]}`
+- `f_tech_core` 2.0-rc.2 selected but f_tech_equipment requires 2.0-rc.3+ (unavailable on Modrinth for 1.20.1)
+
+**Root Cause:** f-tech-equipment and f-tech-core are RC pre-release mods with an unsatisfiable dep chain — the required f_tech_core version simply doesn't exist for 1.20.1.
+
+**Fix Applied:** Denylisted `f-tech-equipment`, `f_tech_equipment`, `f-tech-core`, `f_tech_core` in `src/config/denylist.json`.
+
+**Status:** Fixed
+
+---
+
+## Run 2026-02-22 — garnished-stone-automation Create fork mismatch
+
+**Config:** theme="tech automation" mc=1.20.1 loader=fabric modCap=120
+**Report:** `docs/debug-runs/run-2026-02-22-00-49-23-report.json`
+
+**Errors:**
+- Fabric Loader: `HARD_DEP garnishedstoneautomation 0.1+1.20.1-fabric {depends create @ [0.5.1-f-build.1335+mc1.20.1]}`
+- garnishedstoneautomation requires the old "f" fork of Create Fabric but resolver selects the "j" fork (0.5.1-j-build.1631+mc1.20.1)
+
+**Root Cause:** garnished-stone-automation was built against `create-fabric` "f-build" (original fork) but the active Create Fabric version is the "j-build" variant — incompatible forks.
+
+**Fix Applied:** Denylisted `garnished-stone-automation` and `garnishedstoneautomation` in `src/config/denylist.json`.
+
+**Status:** Fixed
+
+---
+
+## Run 2026-02-22 — invocations (invoke) removed spell_power API class
+
+**Config:** theme="I want to play with magic and casting spells" mc=1.20.1 loader=fabric modCap=50
+**Report:** `docs/debug-runs/run-2026-02-22-00-49-47-report.json`
+
+**Errors:**
+- `NoClassDefFoundError: net/spell_power/api/attributes/CustomEntityAttribute`
+- Caused by: `ClassNotFoundException: net.spell_power.api.attributes.CustomEntityAttribute`
+- Crash entrypoint: `com.invoke.InvokeClient` (mod: `invoke` / Modrinth slug: `invocations`)
+
+**Root Cause:** `invocations` (Fabric mod ID: `invoke`) calls `spell_power.api.attributes.CustomEntityAttribute` which was removed in `spell_power` 0.12.0. The resolver selects current spell_power 0.12.x, breaking invocations at startup.
+
+**Fix Applied:** Denylisted `invocations` and `invoke` in `src/config/denylist.json`.
+
+**Status:** Fixed
+
+---
+
 <!-- Add new entries below, newest first -->
 
 ---

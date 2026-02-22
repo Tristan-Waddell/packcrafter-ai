@@ -26,7 +26,15 @@
     { "slug": "simplyskills", "reason": "Internal Fabric mod ID for simply-skills — same pinned version conflict issue" },
     { "slug": "icterine", "reason": "Fatal mixin conflict with cerulean — both attempt @Redirect on AbstractContainerMenuMixin.addSlot at equal priority 1000; icterine loses and throws InjectionError: Critical injection failure" },
     { "slug": "tales-from-the-void", "reason": "Requires GeckoLib (software.bernie.geckolib) at runtime but does not declare it as a required dependency on Modrinth — NoClassDefFoundError: software/bernie/geckolib/animatable/GeoItem on launch" },
-    { "slug": "voidtales", "reason": "Internal Fabric mod ID for tales-from-the-void — same undeclared GeckoLib dep issue" }
+    { "slug": "voidtales", "reason": "Internal Fabric mod ID for tales-from-the-void — same undeclared GeckoLib dep issue" },
+    { "slug": "f-tech-equipment", "reason": "Requires f-tech-core >= 2.0-rc.3 but only 2.0-rc.2 is available on Modrinth for 1.20.1 — RC versioning causes Fabric Loader constraint failure at launch" },
+    { "slug": "f_tech_equipment", "reason": "Fabric mod ID for f-tech-equipment — same RC version constraint failure" },
+    { "slug": "f-tech-core", "reason": "Pre-release RC mod that enables f-tech-equipment which has an unsatisfiable dep chain on 1.20.1" },
+    { "slug": "f_tech_core", "reason": "Fabric mod ID for f-tech-core — same RC dependency chain issue" },
+    { "slug": "garnished-stone-automation", "reason": "Requires create @ exactly 0.5.1-f-build.1335+mc1.20.1 (old 'f' fork) but resolver selects 0.5.1-j-build which is an incompatible Create Fabric variant — Fabric Loader constraint failure at launch" },
+    { "slug": "garnishedstoneautomation", "reason": "Fabric mod ID for garnished-stone-automation — same Create 'f' vs 'j' fork incompatibility" },
+    { "slug": "invocations", "reason": "Requires net.spell_power.api.attributes.CustomEntityAttribute which was removed in spell_power 0.12.0 — NoClassDefFoundError on launch when paired with current spell_power versions" },
+    { "slug": "invoke", "reason": "Fabric mod ID for invocations — same removed spell_power API class crash" }
   ],
   "versions": [
     {
