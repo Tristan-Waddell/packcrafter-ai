@@ -22,6 +22,20 @@ function extractTerms(theme: string): string[] {
     .filter((v) => v.length >= 3);
 }
 
+// Extra Modrinth search terms for each pillar. These supplement the words extracted
+// directly from the theme string and are only used when we need more queries to fill
+// the targetCandidates pool. Ordered by expected relevance (best terms first).
+const PILLAR_SEARCH_EXPANSION: Record<string, string[]> = {
+  tech:        ['technology', 'industrial', 'engineering', 'machinery', 'create', 'factory'],
+  magic:       ['wizardry', 'arcane', 'sorcery', 'enchantment', 'spell', 'mana'],
+  exploration: ['adventure', 'biome', 'dimension', 'dungeon', 'worldgen', 'structure'],
+  building:    ['decoration', 'architecture', 'furniture', 'design', 'decor'],
+  survival:    ['hardcore', 'realism', 'challenge', 'food', 'seasons'],
+  farming:     ['agriculture', 'harvest', 'crops', 'food', 'garden'],
+  combat:      ['weapon', 'battle', 'armor', 'boss', 'rpg', 'dungeon'],
+  performance: ['optimization', 'fps', 'sodium', 'rendering', 'performance'],
+};
+
 async function resolveLoaderVersion(loader: ModLoader, mcVersion: string): Promise<string> {
   if (loader === 'forge') {
     // Fetch actual Forge build number from the promotions API.
@@ -97,7 +111,23 @@ export async function runDeterministicGeneration(
   console.log(`[Generation] Theme: "${theme}" → "${cleanedTheme}"`);
 
   const intent = interpretTheme(cleanedTheme);
-  const allTerms = unique([...intent.pillars, ...intent.secondary, ...extractTerms(cleanedTheme)]);
+
+  // Build the search term list:
+  // 1. Pillar/secondary names (e.g. "tech", "exploration")
+  // 2. Raw words extracted from the cleaned theme input
+  // 3. Pillar-specific synonyms to pad up to effectiveQueriesPerTheme — without
+  //    these, a short theme like "tech automation" yields only 3-4 unique terms and
+  //    the search runs far fewer queries than needed, starving the candidate pool.
+  const expansionTerms: string[] = [];
+  for (const pillar of [...intent.pillars, ...intent.secondary]) {
+    expansionTerms.push(...(PILLAR_SEARCH_EXPANSION[pillar] ?? []));
+  }
+  const allTerms = unique([
+    ...intent.pillars,
+    ...intent.secondary,
+    ...extractTerms(cleanedTheme),
+    ...expansionTerms,
+  ]);
   const themeTerms = allTerms.slice(0, effectiveQueriesPerTheme);
 
   console.log(
