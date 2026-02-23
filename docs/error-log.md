@@ -30,6 +30,131 @@ What was changed (file + line), or "None — auto-recovered" / "Pending".
 
 ---
 
+## Run 2026-02-22 (Batch) — createphotomovement Create 6.x conflict (Run 1 — tech/automation Fabric)
+
+**Config:** theme="tech automation factory machines" mc=1.20.1 loader=fabric modCap=100
+
+**Errors (Prism Launcher):**
+```
+Mod 'createphotomovement' requires create >= 6.0.0
+```
+
+**Root Cause:**
+`create-photomovement` is a Create addon targeting Create Fabric 6.x exclusively. Create Fabric 6.x is
+version-denylisted (unofficial fork with incompatible internals). The pipeline falls back to
+`create 0.5.1-j-build`, which this addon cannot load under.
+
+**Fix Applied:**
+- `denylist.json`: Added `create-photomovement` and `createphotomovement` (Fabric mod ID).
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — duplicate Farmer's Delight ports (Run 1 — tech/automation Fabric)
+
+**Config:** theme="tech automation factory machines" mc=1.20.1 loader=fabric modCap=100
+
+**Issue:** Pack contained both `FarmersDelight-1.20.1-2.4.1+refabricated` AND `farmers-delight-fabric-1.4.3`.
+
+**Root Cause:**
+Two separate Modrinth projects are both Fabric ports of Farmer's Delight (`farmers-delight-refabricated`
+and `farmers-delight-fabric`). The `wouldConflict` function only compares slugs, so these two distinct
+projects are not caught as duplicates and both enter the pack.
+
+**Fix Applied:**
+- `denylist.json`: Added `farmers-delight-refabricated` and `farmersdelightrefabricated` (Fabric mod ID).
+  The canonical Fabric port (`farmers-delight-fabric`) is retained.
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — arcaneabyss dark-matter exact version pin (Run 2 — magic/spells Fabric)
+
+**Config:** theme="magic spells wizardry arcane" mc=1.20.1 loader=fabric modCap=80
+
+**Errors (Prism Launcher):**
+```
+Mod 'arcaneabyss' requires dark-matter @ [3.1.0-1.20] but 4.1.1-1.20.1-build.90 was selected
+```
+
+**Root Cause:**
+`arcane-abyss` pins `dark-matter` to the exact range `[3.1.0-1.20]` which no longer matches the current
+Modrinth release (4.1.1). This exact-version pinning cannot be resolved by the constraint solver without a
+compatible dark-matter version being available.
+
+**Fix Applied:**
+- `denylist.json`: Added `arcane-abyss` and `arcaneabyss` (Fabric mod ID).
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — Java 21 mods crash on Java 17 (Run 2 — magic/spells Fabric)
+
+**Config:** theme="magic spells wizardry arcane" mc=1.20.1 loader=fabric modCap=80
+
+**Errors (Prism Launcher):**
+```
+UnsupportedClassVersionError (class file version 65.0):
+  enchantment-transfer (Fabric mod ID: gtb)
+  magic-mirror (Fabric mod ID: magicmirror)
+  masi
+```
+
+**Root Cause:**
+These three mods are compiled with Java 21 class format but declared compatible with 1.20.1/Fabric.
+Users on Java 17 cannot load them. Same pattern as `idle_boost`.
+
+**Fix Applied:**
+- `denylist.json`: Added `enchantment-transfer` + `gtb`, `magic-mirror` + `magicmirror`, `masi`.
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — nova_arcana undeclared lodestone dep (Run 2 — magic/spells Fabric)
+
+**Config:** theme="magic spells wizardry arcane" mc=1.20.1 loader=fabric modCap=80
+
+**Errors (Prism Launcher):**
+```
+NoClassDefFoundError: nova_arcana — missing: lodestone
+```
+
+**Root Cause:**
+`nova-arcana` requires `lodestone` at runtime but does not declare it as a required Modrinth dependency.
+Same optional-but-required pattern as irons_spellbooks, tales-from-the-void, etc.
+
+**Fix Applied:**
+- `denylist.json`: Added `nova-arcana` and `nova_arcana` (Fabric mod ID).
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — wizards 1.0.4 removed spell_power API (Run 2 — magic/spells Fabric)
+
+**Config:** theme="magic spells wizardry arcane" mc=1.20.1 loader=fabric modCap=80
+
+**Errors (Prism Launcher):**
+```
+NoClassDefFoundError: net/spell_power/api/SpellAttributes — wizards-1.0.4+1.20.1
+```
+
+**Root Cause:**
+`wizards 1.0.4` calls `net.spell_power.api.SpellAttributes` which was removed in spell_power 0.12.0.
+Version 1.4.1 targets the updated API. Only 1.0.4 is broken; newer versions work correctly.
+
+**Fix Applied:**
+- `denylist.json`: Added `{ "project": "wizards", "versionPrefix": "1.0.4", ... }` to the `versions`
+  array. Blocks 1.0.4 only while allowing 1.4.1+ to be selected.
+
+**Status:** Fixed via version denylist
+
+---
+
 ## Run 2026-02-21 (Batch) — survivality crashes (Runs 4 & 10 — missing yacl3 dep)
 
 **Config:** Run 4: theme="survival hardcore challenge" mc=1.20.1 loader=fabric modCap=40 / Run 10: similar survival theme

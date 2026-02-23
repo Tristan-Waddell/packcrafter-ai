@@ -45,13 +45,31 @@
     { "slug": "hexcasting", "reason": "Fabric mod ID for hex-casting — same cloth-config 8.2 vs 8.3 version pinning conflict" },
     { "slug": "factocrafty", "reason": "Requires FactoryAPI at runtime but FactoryAPI is not available on Modrinth for 1.20.1/Forge — unresolvable dependency chain on Forge packs" },
     { "slug": "masa-gadget", "reason": "Requires magiclib but resolver inconsistently selects incompatible magiclib versions (0.8.632 vs 0.8.784) across runs — non-deterministic dependency resolution causes intermittent launch failures" },
-    { "slug": "masa_gadget_mod", "reason": "Fabric mod ID for masa-gadget — same non-deterministic magiclib version conflict" }
+    { "slug": "masa_gadget_mod", "reason": "Fabric mod ID for masa-gadget — same non-deterministic magiclib version conflict" },
+    { "slug": "create-photomovement", "reason": "Requires create >= 6.0.0 (Create Fabric 6.x) which is version-denylisted; the pipeline always falls back to 0.5.1-j-build making this addon unloadable" },
+    { "slug": "createphotomovement", "reason": "Fabric mod ID for create-photomovement — same Create 6.x requirement conflict" },
+    { "slug": "arcane-abyss", "reason": "Requires dark-matter exactly at version 3.1.0-1.20 but resolver selects 4.1.1-1.20.1-build.90 — pinned exact version no longer matches current dark-matter release, causes launch failure" },
+    { "slug": "arcaneabyss", "reason": "Fabric mod ID for arcane-abyss — same dark-matter exact-version pinning conflict" },
+    { "slug": "enchantment-transfer", "reason": "Requires Java 21 at runtime; crashes on Java 17 — same pattern as idle_boost" },
+    { "slug": "gtb", "reason": "Fabric mod ID for enchantment-transfer — requires Java 21 at runtime; crashes on Java 17" },
+    { "slug": "magic-mirror", "reason": "Requires Java 21 at runtime; crashes on Java 17 — same pattern as idle_boost" },
+    { "slug": "magicmirror", "reason": "Fabric mod ID for magic-mirror — same Java 21 requirement; crashes on Java 17" },
+    { "slug": "masi", "reason": "Requires Java 21 at runtime; crashes on Java 17 — same pattern as idle_boost" },
+    { "slug": "nova-arcana", "reason": "Requires lodestone at runtime but does not declare it as a required Modrinth dependency — NoClassDefFoundError on launch without lodestone" },
+    { "slug": "nova_arcana", "reason": "Fabric mod ID for nova-arcana — same undeclared lodestone runtime dependency" },
+    { "slug": "farmers-delight-refabricated", "reason": "Duplicate Farmer's Delight Fabric port — conflicts with farmers-delight-fabric when both are selected; only one FD port should be in a pack" },
+    { "slug": "farmersdelightrefabricated", "reason": "Fabric mod ID for farmers-delight-refabricated — same duplicate FD port conflict with farmers-delight-fabric" }
   ],
   "versions": [
     {
       "project": "create-fabric",
       "versionPrefix": "6.",
       "reason": "Create Fabric 6.x is an unofficial fork with a completely different internal class structure (no com.simibubi.create.content.equipment.goggles.IHaveGoggleInformation, no com.simibubi.create.content.kinetics.BlockStressDefaults). All Create addons (createoreexcavation, sliceanddice, etc.) target the official 0.5.x API. Falls back to 0.5.1-f."
+    },
+    {
+      "project": "wizards",
+      "versionPrefix": "1.0.4",
+      "reason": "wizards 1.0.4 calls net.spell_power.api.SpellAttributes which was removed in spell_power 0.12.0 — NoClassDefFoundError on launch; use 1.4.1+ which targets the updated API"
     }
   ]
 }
