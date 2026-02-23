@@ -30,6 +30,126 @@ What was changed (file + line), or "None — auto-recovered" / "Pending".
 
 ---
 
+## Run 2026-02-22 (Batch) — Run 3 (Forge adventure/rpg) — FTB Quests addons require ftbquests (missing)
+
+**Config:** theme="adventure rpg dungeon loot quests" mc=1.20.1 loader=forge
+
+**Errors (Forge mod loader):**
+```
+Missing or unsupported mandatory dependencies:
+  ftbquests [2001,) required by: extraquests, certain_questing_additions, ftbqkeys, create_questing
+  ftblibrary [0,) required by: create_questing
+  mekanism [10.4.5,) required by: slidersmod
+```
+
+**Root Cause:**
+FTB Quests is a large questing framework mod. The pipeline included multiple FTB Quests addon mods
+(`extra-quests`, `certain-questing-additions`, `FTBQLocalKeys`, `create-questing`, `ftb-quests-localizer`,
+`ftb-quests-freeze-fix`) and `sliders-mod` (requires Mekanism) as theme candidates. None of these can load
+without their large framework dependencies which are not in standard packs. Same pattern as
+`ftb-quests-optimizer` (already denylisted).
+
+**Fix Applied:**
+- `denylist.json`: Added FTB Quests ecosystem addons: `extra-quests`/`extraquests`,
+  `certain-questing-additions`/`certain_questing_additions`, `ftb-local-keys`/`ftbqkeys`,
+  `create-questing`/`create_questing`, `ftb-quests-localizer`/`ftbquestlocalizer`,
+  `ftb-quests-freeze-fix`/`ftbquestsfreezefix`.
+- `denylist.json`: Added `sliders-mod`/`slidersmod` (requires Mekanism).
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — Run 3 (Forge adventure/rpg) — Sinytra Connector JVM module conflict
+
+**Config:** theme="adventure rpg dungeon loot quests" mc=1.20.1 loader=forge
+
+**Errors:**
+```
+java.lang.module.ResolutionException: Module mixinextras.neoforge contains package
+com.llamalad7.mixinextras.ap.expressions, module MixinExtras exports same package to mixinextras.neoforge
+```
+
+**Root Cause:**
+Sinytra Connector (Fabric-on-Forge bridge) creates a split-package collision with the standard MixinExtras
+module on Forge 47.x. The JVM module system crashes before any mods load.
+
+**Fix Applied:**
+- `denylist.json`: Added `connector` and `connector-extras`.
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — Run 4 (Fabric farming) — glitchcore mixin conflict
+
+**Config:** theme="farming crops harvest animals nature sea" mc=1.20.1 loader=fabric
+
+**Errors:**
+```
+@Redirect conflict: glitchcore.mixins.json:client.MixinMinecraft->startUseItem_getItemInHand priority 1000
+already redirected by better_farming_right_click priority 1000
+InjectionError: Critical injection failure (0/1 succeeded)
+```
+
+**Root Cause:**
+Both `glitchcore` and `better_farming_right_click` register `@Redirect` on
+`MixinMinecraft.startUseItem_getItemInHand` at equal priority 1000. Glitchcore loses and throws
+`InjectionError: Critical injection failure`. Same pattern as `icterine`/`cerulean`.
+
+**Fix Applied:**
+- `denylist.json`: Added `glitch-core` and `glitchcore` (Fabric mod ID).
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — Run 4 (Fabric farming) — fabric-seasons-delight broken mixin targets
+
+**Config:** theme="farming crops harvest animals nature sea" mc=1.20.1 loader=fabric
+
+**Errors:**
+```
+ClassNotFoundException: com/nhoryzon/mc/farmersdelight/block/BuddingBushBlock
+@Mixin target not found: seasonsdelightcompat.mixins.json:BuddingBushBlockMixin
+(+ BuddingTomatoBlock, MushroomColonyBlock, RiceCropBlock, TomatoVineBlock)
+```
+
+**Root Cause:**
+`fabric-seasons-delight` mixins target `com.nhoryzon.mc.farmersdelight.*` — the class path from
+`farmers-delight-refabricated` (now denylisted). The canonical `farmers-delight-fabric` uses a different
+package structure. Mixin targets are not found regardless of which FD port is present.
+
+**Fix Applied:**
+- `denylist.json`: Added `fabric-seasons-delight` and `seasonsdelightcompat` (Fabric mod ID).
+
+**Status:** Fixed via denylist
+
+---
+
+## Run 2026-02-22 (Batch) — Run 5 (Fabric building) — three version constraint failures
+
+**Config:** theme="building decoration furniture architecture" mc=1.20.1 loader=fabric
+
+**Errors:**
+```
+building_gizmos 1.0.1 requires architectury >= 9.2.14, but 9.1.12 present!
+excessive_building 3.2.7 requires forgeconfigapiport == 8.0.0, but 8.0.3 present!
+interiors 0.5.6 requires create >= 0.5.1-h-build.1516, which is missing!
+```
+
+**Root Cause A — building-gizmos:** Needs `architectury >= 9.2.14`; other mods pulled in 9.1.12.
+**Root Cause B — excessive-building:** Pins `forgeconfigapiport` to exactly 8.0.0; solver selects 8.0.3. Same exact-version pattern as `arcane-abyss`.
+**Root Cause C — create-interiors:** Requires `create >= 0.5.1-h-build.1516`; pipeline selects `0.5.1-j-build`. Fabric Loader cannot compare h-build vs j-build fork strings — same issue as `garnished-stone-automation`.
+
+**Fix Applied:**
+- `denylist.json`: Added `building-gizmos`/`building_gizmos`, `excessive-building`/`excessive_building`,
+  `create-interiors`/`interiors`.
+
+**Status:** Fixed via denylist
+
+---
+
 ## Run 2026-02-22 (Batch) — createphotomovement Create 6.x conflict (Run 1 — tech/automation Fabric)
 
 **Config:** theme="tech automation factory machines" mc=1.20.1 loader=fabric modCap=100
