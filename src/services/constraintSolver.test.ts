@@ -58,8 +58,8 @@ describe('constraintSolver', () => {
     mockGetProject = vi.fn();
     mockProvider = {
       source: 'modrinth',
-      search: vi.fn(),
-      getProject: mockGetProject,
+      search: vi.fn() as unknown as CatalogProvider['search'],
+      getProject: mockGetProject as unknown as CatalogProvider['getProject'],
     };
   });
 
