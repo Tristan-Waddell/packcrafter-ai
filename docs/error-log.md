@@ -869,4 +869,340 @@ Modrinth's `game_versions` field is self-declared by mod authors and can be broa
 **Fix Applied:**
 - `deterministicGeneration.ts`: `resolveLoaderVersion()` for Forge now fetches `https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json`, extracts `promos["1.20.1-recommended"]` (e.g., `"47.2.0"`), and uses that. Falls back to `"47.2.0"` for 1.20.1 if the API is unreachable.
 
+---
+
+## 25-Pack Crash Sweep — 2026-02-27
+
+**Runs:** 25 packs generated via `scripts/batch-generate.ps1`, all fabric 1.20.1 modCap=100, output to `docs/debug-runs/25packs/`. 20/25 crashed on launch in Prism Launcher (Java 17.0.15). Pack 24 (dimensions) failed due to disk-full, not a mod issue.
+
+---
+
+### Run S1 — Create addon fork mismatches (tech pack)
+
+**Config:** theme="tech automation factory machines create" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible`
+- create_jetpack 4.3.0 requires create >= 0.5.1-j (present: 0.5.1-f-build.1335)
+- createaddition 1.3.4 requires create >= 6.0.7.0 (present: 0.5.1-f-build.1335)
+- createbigcannons requires create 0.5.1-f-build.1417 (present: 0.5.1-f-build.1335)
+- createcontraptionterminals requires create >= 0.6.7 (present: 0.5.1-f-build.1335)
+- railways requires create >= 6.0.7 (present: 0.5.1-f-build.1335)
+- mi_nukes 1.1 requires modern_industrialization 1.8.6 (present: 1.7.4)
+
+**Root Cause:** All six mods pin specific Create Fabric fork build numbers or versions above 6.0.7. Pipeline uses 0.5.1-f-build.1335 which satisfies none of these constraints.
+
+**Fix Applied:** Denylisted create-jetpack, create_jetpack, createaddition, create-addition, create-big-cannons, createbigcannons, create-contraption-terminals, createcontraptionterminals, create-steam-n-rails, railways, mi-nukes, mi_nukes.
+
+**Status:** Fixed
+
+---
+
+### Run S2 — Malformed mod jar: SpellInvoker (magic pack)
+
+**Config:** theme="magic spells wizards arcane mana casting" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:**
+```
+Caused by: net.fabricmc.loader.impl.metadata.ParseMetadataException: Error reading fabric.mod.json file for mod at ...\mods\tempmod.jar: MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 1 column 1 path $
+```
+
+**Root Cause:** Modrinth project `spellinvoker` (SpellInvoker, ID: ggKd4aGu) ships a 298-byte file named `tempmod.jar` with completely invalid/empty JSON in fabric.mod.json. Fabric Loader crashes immediately on discovery.
+
+**Fix Applied:** Denylisted `spellinvoker`.
+
+**Status:** Fixed
+
+---
+
+### Run S3 — Multiple dep failures (adventure pack)
+
+**Config:** theme="adventure exploration dungeons biomes structures ruins" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Mod resolution failed`
+- dungeonnowloading 1.3 requires fabricloader 0.15.10 (present: 0.18.4 — version range excludes 0.18.x)
+- larion 3.0.1 requires more_density_functions 1.0.5 (missing)
+- ruinedportalsonly requires java >= 21 (present: 17)
+
+**Root Cause:** Three separate failure modes — old Fabric Loader range constraint, missing undeclared dep, Java 21 requirement on Java 17 environment.
+
+**Fix Applied:** Denylisted dungeon-now-loading, dungeonnowloading, larion, ruined-portals-only, ruinedportalsonly.
+
+**Status:** Fixed
+
+---
+
+### Run S4 — Broken download: The Null (horror pack)
+
+**Config:** theme="horror dark cursed undead nightmare void corruption" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** Prism Launcher download task failure:
+```
+The tasks failed. Failed urls
+https://cdn.modrinth.com/data/g3qMftO7/versions/pBPthgZE/error_null-1.0.0.jar
+```
+
+**Root Cause:** Modrinth project `the-null` (The Null, ID: g3qMftO7) ships a file named `error_null-1.0.0.jar` — a broken placeholder. Prism cannot download it.
+
+**Fix Applied:** Denylisted `the-null`, `thenull`.
+
+**Status:** Fixed
+
+---
+
+### Run S5 — Valkyrien Skies + Create NEG_HARD_DEP (steampunk pack)
+
+**Config:** theme="steampunk clockwork gears brass pipes industrial contraptions" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible`
+- valkyrienskies 2.4.10 NEG_HARD_DEP: incompatible with create < 6.0.7
+- create_interactive requires valkyrienskies >= 2.1.3-beta.1 (VS itself NEG_HARD_DEP conflicts with create)
+- createcontraptionterminals requires create >= 0.6.7
+- createproximity requires create 0.5.1-j-build.1631 (present: 0.5.1-f-build)
+- coggle requires create 0.5.1-f-build.1335 (exact old build)
+- litematica_printer requires litematica (missing)
+- mi_nukes requires modern_industrialization 1.8.6 (present: 1.7.4)
+
+**Root Cause:** Valkyrien Skies 2.x has a hard-coded NEG_HARD_DEP against Create < 6.0.7. Since pipeline uses Create 0.5.1-x, entire VS ecosystem always crashes.
+
+**Fix Applied:** Denylisted entire Valkyrien Skies ecosystem: valkyrien-skies, valkyrienskies, create-interactive, createinteractive, vsplit, vs-wakes-compat, vswakescompat, valkyrien-engines, valkyrian-engines, valkyrianengines, valkyrian-pirates, valkyrien-sails, eureka, vs-grapples, vs-hit-run, valkyrien-weightlifting, vs-ship-retrieval-service, valkib. Also denylisted coggle, create-proximity, createproximity, litematica-printer, litematicaprinter.
+
+**Status:** Fixed
+
+---
+
+### Run S6 — Patchouli version range conflict (nature pack)
+
+**Config:** theme="nature ecology animals wildlife realistic botany forest" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- wildlife requires patchouli in a range that excludes 1.20.1-84.1-FABRIC
+
+**Root Cause:** wildlife mod pins a patchouli version range that the current available build falls outside of.
+
+**Fix Applied:** Denylisted `wildlife`.
+
+**Status:** Fixed
+
+---
+
+### Run S7 — Multiple failures (ocean pack)
+
+**Config:** theme="ocean aquatic underwater sea fish coral nautical shipwrecks" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- create_aquatic_ambitions requires create 0.5.1-f-build.1417 (present: 0.5.1-j-build)
+- mstv-mfrv requires java >= 21 (present: 17)
+- oceansdelight requires farmersdelight (missing — undeclared Modrinth dep)
+- seasonhud requires fabricloader ~0.16.2 (present: 0.18.4 — tilde range excludes 0.18)
+- seasonhud NEG_HARD_DEP: incompatible with seasons < 2.4.2-BETA (present: 2.3+1.20)
+
+**Root Cause:** Four separate failure modes in one pack.
+
+**Fix Applied:** Denylisted create-aquatic-ambitions, createaquaticambitions, more-fishing-rod-variants, mstv-mfrv, oceans-delight, oceansdelight, season-hud, seasonhud.
+
+**Status:** Fixed
+
+---
+
+### Run S8 — Cobblemon/restapi version conflicts (medieval pack)
+
+**Config:** theme="medieval knights castles siege weapons armors feudal" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- cobblemon-armors-feature requires cobblemonarmors [1.5.0, 1.6) (present: 1.0.0)
+- horse_armors requires restapi 0.9-1.20.1-Fabric (present: 0.10.1 — restapi 0.10 broke compat)
+
+**Root Cause:** Cobblemon ecosystem has fragmented version ranges; restapi 0.10 is not backwards-compatible with 0.9 consumers.
+
+**Fix Applied:** Denylisted cobblemon-armors-feature, cobblemonarmorfeature, horse-armors, horse_armors.
+
+**Status:** Fixed
+
+---
+
+### Run S9 — Missing geckolib dependency (farming pack)
+
+**Config:** theme="farming agriculture food cooking crops harvest kitchen" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Missing dependency`
+- farmers-dislikes requires geckolib >= 4.1 (missing — not declared on Modrinth, undeclared runtime dep)
+
+**Root Cause:** farmers-dislikes requires geckolib at runtime but declares it as optional on Modrinth.
+
+**Fix Applied:** Denylisted `farmers-dislikes`, `farmersdislikes`.
+
+**Status:** Fixed
+
+---
+
+### Run S10 — Multiple combat mod failures (combat pack)
+
+**Config:** theme="combat battle weapons armor skills warrior boss fight" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- armordamagelimit requires forgeconfigscreens (Forge-only, unavailable on Fabric)
+- bettercombat requires player-animator >= 1.0.2 (present: 1.0.2-rc1 — RC < release in Fabric semver)
+- puffish_attributes NEG_HARD_DEP: incompatible with puffish_skills < 0.12.0 (present: 0.6.0)
+- vr-combat requires vivecraft (VR mod, not in standard packs)
+
+**Root Cause:** Same player-animator RC issue as combat-roll. puffish_attributes has a NEG_HARD_DEP on a puffish_skills version that does not exist for 1.20.1.
+
+**Fix Applied:** Denylisted armor-damage-limit, armordamagelimit, better-combat, bettercombat, puffish-attributes, puffish_attributes, vr-combat, vrcombat.
+
+**Status:** Fixed
+
+---
+
+### Run S11 — Architectury 9.2.14 requirement (building pack)
+
+**Config:** theme="building decoration furniture architecture interior design" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- fetzisasiandeco requires architectury >= 9.2.14 (present: 9.1.12)
+- jamlib requires architectury >= 9.2.14 (present: 9.1.12)
+
+**Root Cause:** Same architectury version conflict pattern as building-gizmos (already denylisted).
+
+**Fix Applied:** Denylisted fetzis-asian-deco, fetzisasiandeco, jamlib.
+
+**Status:** Fixed
+
+---
+
+### Run S12 — Missing croptopia dependency (survival pack)
+
+**Config:** theme="survival hardcore realism food health stamina danger" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Missing dependency`
+- seasonscroptopiacompat requires croptopia (missing — not in standard packs)
+
+**Root Cause:** Compat mod for croptopia which is not included in packs.
+
+**Fix Applied:** Denylisted seasons-croptopia-compat, seasonscroptopiacompat.
+
+**Status:** Fixed
+
+---
+
+### Run S13 — Multiple missing deps (RPG pack)
+
+**Config:** theme="rpg progression levels skills experience character stats" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- moretools requires java >= 21 (present: 17)
+- oredetector requires restapi 0.9-1.20.1-Fabric (present: 0.10.1)
+- sdmorestages requires crafttweaker >= 14.0.40 (missing)
+- underground_rivers requires lithostitched >= 1.4.11 (missing)
+
+**Root Cause:** Four separate failure modes — Java 21, restapi backwards break, two missing scripting framework deps.
+
+**Fix Applied:** Denylisted more-tools, moretools, ore-detector, oredetector, sd-more-stages, sdmorestages, underground-rivers, underground_rivers.
+
+**Status:** Fixed
+
+---
+
+### Run S14 — Wrong MC version mods + exact version pinning (mining pack)
+
+**Config:** theme="mining caves underground ore gems excavation spelunking" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- astrocompat requires ad_astra 1.15.5 (present: 1.15.20 — breaking minor version changes)
+- bigglobe_nickel_compat requires bigglobe (itself NEG_HARD_DEP with terralith)
+- fantasy 0.6.8+1.21.11-pre2 requires minecraft >= 1.21.5 (falsely tagged for 1.20.1 on Modrinth)
+- multiworld 1.12 requires minecraft 1.21.11 (falsely tagged for 1.20.1 on Modrinth)
+- icommon requires minecraft >= 1.21.9 (falsely tagged for 1.20.1 on Modrinth)
+
+**Root Cause:** Several 1.21.x mods are falsely tagged for 1.20.1 on Modrinth; their fabric.mod.json reveals true MC constraint. astrocompat uses strict minor version pinning. bigglobe-nickel-compat depends on denylisted bigglobe.
+
+**Fix Applied:** Denylisted astro-compat, astrocompat, bigglobe-nickel-compat, bigglobe_nickel_compat.
+
+**Status:** Fixed (denylist); Systemic: false MC version tags not caught at catalog query time
+
+---
+
+### Run S15 — Broken download repeat: The Null (alchemy pack)
+
+**Config:** theme="alchemy potions chemistry brewing experiments laboratory" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** Same broken download as Run S4 — the-null / error_null-1.0.0.jar reappears in alchemy theme.
+
+**Root Cause:** Same as S4.
+
+**Fix Applied:** Already denylisted from S4.
+
+**Status:** Fixed
+
+---
+
+### Run S16 — azurelib major version + wrong MC range + missing voicechat dep (space pack)
+
+**Config:** theme="space stars planets cosmos dimensions galaxy stellar" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- beings_of_elderia requires azurelib 2.0.31 (present: 3.1.3 — azurelib 3.x is breaking major version)
+- mc_237017_fix requires minecraft [1.18, 1.20) (present: 1.20.1 — range excludes 1.20.1)
+- pv-addon-lavaplayer-lib requires plasmovoice >= 2.1.0 (missing)
+
+**Root Cause:** beings-of-elderia pins azurelib 2.x while resolver selects 3.x (major API break). mc-237017-fix has a range that excludes 1.20.1. pv-addon requires a voice chat mod not in packs.
+
+**Fix Applied:** Denylisted beings-of-elderia, beings_of_elderia, mc-237017-fix, mc_237017_fix, pv-addon-lavaplayer-lib.
+
+**Status:** Fixed
+
+---
+
+### Run S17 — Sodium NEG_HARD_DEP + terrablender pinning + missing KubeJS dep (nether pack)
+
+**Config:** theme="nether hellfire demons lava magma corrupted blazing" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- darkside requires entityjs >= 0.3.5-1.20.1-fabric (KubeJS scripting lib, missing)
+- eldritchrealms requires terrablender exactly 3.0.1.7 (present: 3.0.1.10)
+- sodium 0.5.13 NEG_HARD_DEP: incompatible with fluidvoidfading < 1.1.2 (present: 1.1.0)
+- jurassicsaga requires travelerslib >= 0.5.1 (missing)
+
+**Root Cause:** fluidvoidfading 1.1.0 is the only available version for 1.20.1, and sodium (baseline) is explicitly incompatible with it. eldritch-realms uses exact micro-version pinning on terrablender.
+
+**Fix Applied:** Denylisted darkside, eldritch-realms, eldritchrealms, fluid-void-fading, fluidvoidfading, jurassic-saga, jurassicsaga.
+
+**Status:** Fixed
+
+---
+
+### Run S18 — Kotlin runtime + Java 21 + patchouli pinning (end/void pack)
+
+**Config:** theme="end void dragon eldritch cosmic alien aberration" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- cobblemon_spawn_notification requires fabric-language-kotlin (missing — Cobblemon ecosystem needs Kotlin)
+- fastminecart requires java >= 21 (present: 17)
+- larion requires more_density_functions 1.0.5 (missing — same as Run S3)
+- mythicmounts requires patchouli range excluding 1.20.1-84.1-FABRIC
+
+**Root Cause:** larion reappears in second pack. fastminecart needs Java 21. Cobblemon mods require Kotlin runtime. mythicmounts has same patchouli pinning as wildlife.
+
+**Fix Applied:** Denylisted cobblemon-spawn-notification, cobblemon_spawn_notification, fast-minecart, fastminecart, mythic-mounts, mythicmounts.
+
+**Status:** Fixed
+
+---
+
+### Run S19 — VS ecosystem + bigglobe/terralith NEG_HARD_DEP (dragons pack)
+
+**Config:** theme="dragons mythical beasts creatures epic fantasy monsters" mc=1.20.1 loader=fabric modCap=100
+
+**Errors:** `net.fabricmc.loader.impl.FormattedException: Incompatible mods`
+- valkyrienskies 2.4.10 NEG_HARD_DEP: incompatible with create < 6.0.7
+- bigglobe 5.2.0 NEG_HARD_DEP: incompatible with terralith (any version; terralith 2.5.4 present)
+- sneakfertilizingmod requires java >= 21 (present: 17)
+- vsplit requires valkyrienskies [2.3.0-beta.10, 2.4) AND vtil (missing)
+- vs-wakes-compat requires wakes 0.2.3 (present: 0.4.0)
+
+**Root Cause:** VS ecosystem reappears via dragon/fantasy queries. bigglobe and terralith are mutually exclusive worldgen mods and terralith is frequently selected. sneakfertilizing requires Java 21.
+
+**Fix Applied:** Denylisted big-globe, bigglobe, sneak-fertilizing, sneakfertilizing, sneakfertilizingmod.
+
+**Status:** Fixed
+
 **Status:** Fixed

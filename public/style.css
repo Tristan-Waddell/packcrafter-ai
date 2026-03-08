@@ -109,6 +109,15 @@ nav {
   letter-spacing: -0.05em;
   color: var(--text-primary);
   text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.logo img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
 }
 
 .logo span {

@@ -10,6 +10,22 @@ import { ScoredCatalogMod } from './deterministicScoring';
 import { findReplacement } from './replacementStrategy';
 import { denylistConfig } from '../config/quality';
 
+/**
+ * Build a denylist lookup set that includes both the original slug AND a
+ * hyphen/underscore-normalised variant so that either the Modrinth slug
+ * (hyphenated) or the Fabric mod-id (underscored) will match.
+ */
+function buildDenySlugSet(): Set<string> {
+  const set = new Set<string>();
+  for (const entry of denylistConfig.projects) {
+    const lower = entry.slug.toLowerCase();
+    set.add(lower);
+    const alt = lower.includes('_') ? lower.replace(/_/g, '-') : lower.replace(/-/g, '_');
+    if (alt !== lower) set.add(alt);
+  }
+  return set;
+}
+
 interface SolverOptions {
   targetCount: number;
   toleranceRatio?: number;
@@ -93,7 +109,12 @@ async function resolveRequiredDeps(
         return { ok: false, reason: `Missing dependency ${key}` };
       }
       const depSlug = depMod.slug.toLowerCase();
-      if (denylistConfig.projects.some((e) => e.slug.toLowerCase() === depSlug)) {
+      // Check both exact slug and underscore↔hyphen variant
+      const depSlugAlt = depSlug.includes('_') ? depSlug.replace(/_/g, '-') : depSlug.replace(/-/g, '_');
+      if (denylistConfig.projects.some((e) => {
+        const s = e.slug.toLowerCase();
+        return s === depSlug || s === depSlugAlt;
+      })) {
         return { ok: false, reason: `Dependency "${depMod.slug}" is on the denylist` };
       }
       modIndex.set(depMod.id, depMod);
@@ -173,8 +194,9 @@ export async function solveCatalogSelection(
   const tolerance = options.toleranceRatio ?? 0.1;
   const maxTarget = Math.ceil(options.targetCount * (1 + tolerance));
 
-  // Build denylist set once for the entire solve pass
-  const deniedSlugs = new Set(denylistConfig.projects.map((e) => e.slug.toLowerCase()));
+  // Build denylist set once for the entire solve pass.
+  // Includes both original slugs and underscore↔hyphen variants.
+  const deniedSlugs = buildDenySlugSet();
 
   // Shared mod lookup — populated with catalog mods upfront so dependency resolution
   // can find known mods without hitting the API. Missing deps are fetched on-demand

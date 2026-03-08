@@ -157,7 +157,9 @@ async function main(): Promise<void> {
 
   const config = parseArgs();
   const ts = timestamp();
-  const debugDir = path.resolve(__dirname, '..', 'docs', 'debug-runs');
+  const debugDir = process.env.GEN_OUTPUT_DIR
+    ? path.resolve(__dirname, '..', process.env.GEN_OUTPUT_DIR)
+    : path.resolve(__dirname, '..', 'docs', 'debug-runs');
   const packDir  = path.join(debugDir, ts);
   const logPath  = path.join(debugDir, `run-${ts}.log`);
   const reportDest = path.join(debugDir, `run-${ts}-report.json`);

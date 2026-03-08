@@ -9,6 +9,23 @@ import {
 import { getVersionsFiltered, getMultipleVersions, scoreVersion, searchProjects, deriveSide, getProject as fetchModrinthProject } from './modrinthClient';
 import { denylistConfig, isVersionDenylisted } from '../config/quality';
 
+/**
+ * Build a denylist lookup set that includes both the original slug AND a
+ * hyphen/underscore-normalised variant so that either the Modrinth slug
+ * (hyphenated) or the Fabric mod-id (underscored) will match.
+ */
+function buildDenySlugSet(): Set<string> {
+  const set = new Set<string>();
+  for (const entry of denylistConfig.projects) {
+    const lower = entry.slug.toLowerCase();
+    set.add(lower);
+    // Add normalised variant: underscores ↔ hyphens
+    const alt = lower.includes('_') ? lower.replace(/_/g, '-') : lower.replace(/-/g, '_');
+    if (alt !== lower) set.add(alt);
+  }
+  return set;
+}
+
 const CURSEFORGE_API_BASE = 'https://api.curseforge.com/v1';
 const CURSEFORGE_GAME_ID = 432;
 const CURSEFORGE_CLASS_ID = 6; // Mods
@@ -393,8 +410,10 @@ export async function buildCatalogPool(options: BuildCatalogPoolOptions): Promis
   const seenModIds = new Set<string>();
   const mods: CatalogMod[] = [];
 
-  // Build denylist slug set once — checked for every candidate mod
-  const deniedSlugs = new Set(denylistConfig.projects.map((e) => e.slug.toLowerCase()));
+  // Build denylist slug set once — checked for every candidate mod.
+  // Includes both original slugs and underscore↔hyphen variants so both
+  // Modrinth slugs (hyphenated) and Fabric mod-ids (underscored) match.
+  const deniedSlugs = buildDenySlugSet();
 
   for (const provider of providers) {
     for (const term of options.themeTerms) {

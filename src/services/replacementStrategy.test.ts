@@ -55,4 +55,58 @@ describe('replacementStrategy', () => {
 
     expect(replacement?.id).toBe('modrinth:a');
   });
+
+  it('returns null when the ranked list is empty', () => {
+    const failed = makeMod('modrinth:failed', ['tech']);
+    const replacement = findReplacement(failed, [], new Set(), new Set());
+    expect(replacement).toBeNull();
+  });
+
+  it('returns null when all candidates are in the rejected set', () => {
+    const failed = makeMod('modrinth:failed', ['tech']);
+    const candidate = makeMod('modrinth:a', ['tech']);
+    const ranked: ScoredCatalogMod[] = [
+      { mod: candidate, score: 0.8, scoreBreakdown: { semantic: 1, popularity: 1, compatibility: 1, category: 1 } },
+    ];
+
+    const replacement = findReplacement(failed, ranked, new Set(['modrinth:a']), new Set());
+    expect(replacement).toBeNull();
+  });
+
+  it('returns null when all candidates are already selected', () => {
+    const failed = makeMod('modrinth:failed', ['tech']);
+    const candidate = makeMod('modrinth:a', ['tech']);
+    const ranked: ScoredCatalogMod[] = [
+      { mod: candidate, score: 0.8, scoreBreakdown: { semantic: 1, popularity: 1, compatibility: 1, category: 1 } },
+    ];
+
+    const replacement = findReplacement(failed, ranked, new Set(), new Set(['modrinth:a']));
+    expect(replacement).toBeNull();
+  });
+
+  it('never returns the failed mod itself as its own replacement', () => {
+    const failed = makeMod('modrinth:failed', ['tech']);
+    const ranked: ScoredCatalogMod[] = [
+      { mod: failed, score: 0.9, scoreBreakdown: { semantic: 1, popularity: 1, compatibility: 1, category: 1 } },
+    ];
+
+    const replacement = findReplacement(failed, ranked, new Set(), new Set());
+    expect(replacement).toBeNull();
+  });
+
+  it('prefers candidates with more overlapping categories', () => {
+    const failed = makeMod('modrinth:failed', ['tech', 'automation', 'factory']);
+
+    // highOverlap shares 2 of 3 categories; lowOverlap shares 0
+    const highOverlap = makeMod('modrinth:high', ['tech', 'automation']);
+    const lowOverlap = makeMod('modrinth:low', ['magic', 'spells']);
+
+    const ranked: ScoredCatalogMod[] = [
+      { mod: highOverlap, score: 0.8, scoreBreakdown: { semantic: 1, popularity: 1, compatibility: 1, category: 1 } },
+      { mod: lowOverlap, score: 0.8, scoreBreakdown: { semantic: 1, popularity: 1, compatibility: 1, category: 1 } },
+    ];
+
+    const replacement = findReplacement(failed, ranked, new Set(), new Set());
+    expect(replacement?.id).toBe('modrinth:high');
+  });
 });

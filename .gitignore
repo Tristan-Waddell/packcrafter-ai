@@ -34,6 +34,7 @@ output/
 
 # Debug run artifacts (logs, reports, generated packs)
 docs/debug-runs/
+docs/test-runs/
 
 # TypeScript cache
 *.tsbuildinfo
