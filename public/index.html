@@ -3,84 +3,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PackCrafter AI — Coming Soon</title>
-    <meta name="description" content="PackCrafter AI is rebuilding AI-powered Minecraft modpack generation. Join the waitlist for launch access.">
-    <meta name="robots" content="index,follow">
+    <title>packcrafter.ai — Coming Soon</title>
+    <meta name="description" content="AI-powered Minecraft modpack generation is coming soon. Join the PackCrafter waitlist.">
     <link rel="icon" type="image/png" href="/assets/logos/packcrafter_ai_128x.png">
+    <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/waitlist.css">
 </head>
 <body>
-    <div class="backdrop" aria-hidden="true">
-        <div class="glow glow-one"></div>
-        <div class="glow glow-two"></div>
-        <div class="grid"></div>
-    </div>
+    <div class="bg-grid active" aria-hidden="true"></div>
 
-    <header class="site-header">
-        <a class="brand" href="/" aria-label="PackCrafter AI home">
-            <img src="/assets/logos/packcrafter_ai_512x.png" alt="">
-            <span>packcrafter<span class="brand-dot">.ai</span></span>
-        </a>
-        <span class="status-pill"><span class="status-dot"></span> In development</span>
-    </header>
+    <nav>
+        <div class="container nav-content">
+            <a href="/" class="logo">
+                <img src="/assets/logos/packcrafter_ai_512x.png" alt="packcrafter.ai logo">
+                packcrafter<span style="color: #22c55e;">.ai</span>
+            </a>
+            <div class="launch-status" aria-label="Product status">
+                <span class="launch-status-dot"></span>
+                Releasing soon
+            </div>
+        </div>
+    </nav>
 
     <main>
-        <section class="launch-card" aria-labelledby="launch-title">
-            <div class="eyebrow">A better PackCrafter is on the way</div>
-            <h1 id="launch-title">AI-powered modpacks.<br><span>Built to actually work.</span></h1>
-            <p class="intro">
-                We’re rebuilding PackCrafter from the ground up to generate thoughtful,
-                compatible Minecraft modpacks you can trust. Join the waitlist and we’ll
-                let you know when it’s ready to craft.
-            </p>
-
-            <form id="waitlist-form" class="waitlist-form" novalidate>
-                <label for="waitlist-email" class="sr-only">Email address</label>
-                <div class="form-row">
-                    <input
-                        id="waitlist-email"
-                        name="email"
-                        type="email"
-                        inputmode="email"
-                        autocomplete="email"
-                        maxlength="254"
-                        placeholder="you@example.com"
-                        aria-describedby="form-message"
-                        required
-                    >
-                    <button type="submit">
-                        <span class="button-label">Join the waitlist</span>
-                        <span class="button-loading" hidden>Joining…</span>
-                    </button>
-                </div>
-                <p id="form-message" class="form-message" aria-live="polite">
-                    Launch updates only. No spam, ever.
+        <section class="hero waitlist-hero" aria-labelledby="page-title">
+            <div class="container hero-content">
+                <div class="release-pill">Currently crafting the next version</div>
+                <h1 id="page-title">packcrafter<span class="brand-green">.ai</span></h1>
+                <p>
+                    AI-powered modpack generation is coming soon. We’re rebuilding PackCrafter
+                    to create thoughtful, compatible Minecraft modpacks you can trust.
                 </p>
-            </form>
 
-            <div class="feature-row" aria-label="What PackCrafter is building">
-                <div class="feature">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 0v18M4 7l8 4 8-4"/></svg>
-                    <span>Theme-driven packs</span>
+                <form id="waitlist-form" class="waitlist-form" novalidate>
+                    <label for="waitlist-email" class="sr-only">Email address</label>
+                    <div class="waitlist-form-row">
+                        <input
+                            id="waitlist-email"
+                            name="email"
+                            type="email"
+                            inputmode="email"
+                            autocomplete="email"
+                            maxlength="254"
+                            placeholder="Enter your email address"
+                            aria-describedby="form-message"
+                            required
+                        >
+                        <button class="btn-green" type="submit">
+                            <span class="button-label">Join the waitlist</span>
+                            <span class="button-loading" hidden>Joining…</span>
+                        </button>
+                    </div>
+                    <p id="form-message" class="waitlist-message" aria-live="polite">
+                        Be the first to know when PackCrafter is ready.
+                    </p>
+                </form>
+
+                <div class="launch-points" aria-label="What is coming">
+                    <span><span class="point-check">✓</span> Theme-driven</span>
+                    <span><span class="point-check">✓</span> Compatibility checked</span>
+                    <span><span class="point-check">✓</span> Launcher ready</span>
                 </div>
-                <div class="feature">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
-                    <span>Compatibility checked</span>
-                </div>
-                <div class="feature">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
-                    <span>Launcher ready</span>
+            </div>
+        </section>
+
+        <section class="games-scroller-section" aria-labelledby="games-title">
+            <div class="container">
+                <h2 class="section-title" id="games-title">
+                    Built for Minecraft Java<br>
+                    <span class="subtitle">More game integrations are planned after launch</span>
+                </h2>
+            </div>
+
+            <div class="scroller-wrapper" aria-hidden="true">
+                <div class="scroller-track">
+                    <div class="game-card highlight"><img src="/assets/logos/minecraft.png" alt="" class="game-logo"><span>Minecraft Java</span></div>
+                    <div class="game-card"><img src="/assets/logos/hytale.png" alt="" class="game-logo"><span>Hytale</span></div>
+                    <div class="game-card"><img src="/assets/logos/stardew-valley.png" alt="" class="game-logo"><span>Stardew Valley</span></div>
+                    <div class="game-card"><img src="/assets/logos/terraria.png" alt="" class="game-logo"><span>Terraria</span></div>
+                    <div class="game-card"><img src="/assets/logos/valheim.png" alt="" class="game-logo"><span>Valheim</span></div>
+                    <div class="game-card"><img src="/assets/logos/rimworld.png" alt="" class="game-logo"><span>Rimworld</span></div>
+                    <div class="game-card"><img src="/assets/logos/skyrim.png" alt="" class="game-logo"><span>Skyrim</span></div>
+
+                    <div class="game-card highlight"><img src="/assets/logos/minecraft.png" alt="" class="game-logo"><span>Minecraft Java</span></div>
+                    <div class="game-card"><img src="/assets/logos/hytale.png" alt="" class="game-logo"><span>Hytale</span></div>
+                    <div class="game-card"><img src="/assets/logos/stardew-valley.png" alt="" class="game-logo"><span>Stardew Valley</span></div>
+                    <div class="game-card"><img src="/assets/logos/terraria.png" alt="" class="game-logo"><span>Terraria</span></div>
+                    <div class="game-card"><img src="/assets/logos/valheim.png" alt="" class="game-logo"><span>Valheim</span></div>
+                    <div class="game-card"><img src="/assets/logos/rimworld.png" alt="" class="game-logo"><span>Rimworld</span></div>
+                    <div class="game-card"><img src="/assets/logos/skyrim.png" alt="" class="game-logo"><span>Skyrim</span></div>
+
+                    <div class="game-card highlight"><img src="/assets/logos/minecraft.png" alt="" class="game-logo"><span>Minecraft Java</span></div>
+                    <div class="game-card"><img src="/assets/logos/hytale.png" alt="" class="game-logo"><span>Hytale</span></div>
+                    <div class="game-card"><img src="/assets/logos/stardew-valley.png" alt="" class="game-logo"><span>Stardew Valley</span></div>
+                    <div class="game-card"><img src="/assets/logos/terraria.png" alt="" class="game-logo"><span>Terraria</span></div>
+                    <div class="game-card"><img src="/assets/logos/valheim.png" alt="" class="game-logo"><span>Valheim</span></div>
+                    <div class="game-card"><img src="/assets/logos/rimworld.png" alt="" class="game-logo"><span>Rimworld</span></div>
+                    <div class="game-card"><img src="/assets/logos/skyrim.png" alt="" class="game-logo"><span>Skyrim</span></div>
                 </div>
             </div>
         </section>
     </main>
 
-    <footer>
-        <span>© 2026 PackCrafter AI</span>
-        <span class="footer-note">Crafting something worth the wait.</span>
+    <footer class="site-footer">
+        <div class="container footer-content waitlist-footer">
+            <div class="footer-brand">
+                <a href="/" class="logo">
+                    <img src="/assets/logos/packcrafter_ai_512x.png" alt="packcrafter.ai logo">
+                    packcrafter<span style="color: #22c55e;">.ai</span>
+                </a>
+                <p>AI-powered modpack creation, rebuilt for reliability.</p>
+            </div>
+            <div class="footer-launch-note">Releasing soon</div>
+            <div class="footer-meta">
+                <span>© 2026 packcrafter.ai. All rights reserved.</span>
+                <span>Built for creators.</span>
+            </div>
+        </div>
     </footer>
 
     <script>
+        const grid = document.querySelector('.bg-grid');
+        document.addEventListener('mousemove', (event) => {
+            const gradient = `radial-gradient(circle at ${event.clientX}px ${event.clientY}px, transparent 0%, black 300px)`;
+            grid.style.webkitMaskImage = gradient;
+            grid.style.maskImage = gradient;
+        });
+
         const form = document.getElementById('waitlist-form');
         const emailInput = document.getElementById('waitlist-email');
         const message = document.getElementById('form-message');
@@ -93,7 +142,7 @@
 
             if (!emailInput.checkValidity()) {
                 message.textContent = 'Enter a valid email address to join the waitlist.';
-                message.className = 'form-message error';
+                message.className = 'waitlist-message error';
                 emailInput.focus();
                 return;
             }
@@ -103,7 +152,7 @@
             buttonLabel.hidden = true;
             buttonLoading.hidden = false;
             message.textContent = 'Saving your spot…';
-            message.className = 'form-message';
+            message.className = 'waitlist-message';
 
             try {
                 const response = await fetch('/api/waitlist', {
@@ -119,20 +168,18 @@
 
                 form.classList.add('success');
                 message.textContent = data.message;
-                message.className = 'form-message success-message';
+                message.className = 'waitlist-message success-message';
                 emailInput.value = '';
                 emailInput.placeholder = 'You’re on the list ✓';
                 buttonLabel.textContent = 'Spot saved';
             } catch (error) {
                 message.textContent = error.message || 'Something went wrong. Please try again.';
-                message.className = 'form-message error';
+                message.className = 'waitlist-message error';
                 emailInput.disabled = false;
             } finally {
                 buttonLoading.hidden = true;
                 buttonLabel.hidden = false;
-                if (!form.classList.contains('success')) {
-                    button.disabled = false;
-                }
+                if (!form.classList.contains('success')) button.disabled = false;
             }
         });
     </script>
