@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "generator:plan": "npm run build --silent && node dist/cli/generator-plan.js",
+    "generator:proof": "npm run build --silent && node dist/cli/generator-proof.js",
+    "generator:launch-proof": "npm run build --silent && node dist/cli/generator-launch-proof.js",
     "debug:generate": "ts-node --transpile-only --project scripts/tsconfig.json scripts/test-generate.ts"
   },
   "vitest": {
