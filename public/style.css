@@ -124,6 +124,10 @@ nav {
   color: var(--accent-primary);
 }
 
+.logo .logo-name {
+  color: var(--text-primary);
+}
+
 /* Hero Section */
 .hero {
   min-height: 90vh;
