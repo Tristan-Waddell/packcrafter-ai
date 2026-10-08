@@ -8,6 +8,10 @@
     <link rel="icon" type="image/png" href="/assets/logos/packcrafter_ai_128x.png">
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/waitlist.css">
+    <script>
+        window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
     <div class="bg-grid active" aria-hidden="true"></div>
@@ -167,6 +171,7 @@
                 }
 
                 form.classList.add('success');
+                window.va('event', { name: 'Waitlist Signup' });
                 message.textContent = data.message;
                 message.className = 'waitlist-message success-message';
                 emailInput.value = '';
