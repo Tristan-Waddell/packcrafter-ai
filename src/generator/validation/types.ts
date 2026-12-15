@@ -78,6 +78,8 @@ export interface PackProofInput {
   readonly manifest: unknown;
   readonly versions: readonly SelectedModrinthVersion[];
   readonly curatedConflicts?: readonly CuratedConflict[];
+  /** A launch-guided retry may test a different version of the same required project. */
+  readonly allowCatalogVersionOverrides?: boolean;
 }
 
 export type CompatibilityFindingSeverity = 'error' | 'warning' | 'info';

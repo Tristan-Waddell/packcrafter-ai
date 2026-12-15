@@ -199,7 +199,16 @@ export function validatePackCompatibility(input: PackProofInput): CompatibilityP
       if (dependency.type === 'required') {
         requiredDependencies += 1;
         const selected = findDependency(dependency, versionsById, versionsByProject);
-        if (!selected || !dependencyMatchesSelected(dependency, selected)) {
+        const alternative = dependency.projectId ? versionsByProject.get(dependency.projectId) : undefined;
+        if ((!selected || !dependencyMatchesSelected(dependency, selected)) && input.allowCatalogVersionOverrides
+          && dependency.versionId && alternative && alternative.versionId !== dependency.versionId) {
+          findings.push(Object.freeze({
+            code: 'CATALOG_VERSION_OVERRIDE', severity: 'warning', subject: version.slug,
+            message: `${version.slug} lists ${dependency.versionId}, but launch verification is testing ${alternative.versionId} of the same project.`,
+            related: Object.freeze([dependency.versionId, alternative.versionId]),
+          }));
+          resolvedRequiredDependencies += 1;
+        } else if (!selected || !dependencyMatchesSelected(dependency, selected)) {
           addFinding(
             findings,
             'REQUIRED_DEPENDENCY_MISSING',

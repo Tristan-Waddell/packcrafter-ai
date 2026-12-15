@@ -33,6 +33,7 @@ export interface SelectionResult {
 interface SelectionSolverOptions {
   readonly resolveDependency?: DependencyCandidateResolver;
   readonly curatedConflicts?: readonly CuratedConflict[];
+  readonly requiredProjects?: readonly (readonly ModrinthCatalogCandidate[])[];
 }
 
 interface ClosureResult {
@@ -185,7 +186,7 @@ async function buildClosure(
 
     for (const dependency of version.dependencies) {
       if (dependency.type !== 'required') continue;
-      let target = findDependencyCandidate(dependency, [...pool, ...closure.values(), ...selected.values()]);
+      let target = findDependencyCandidate(dependency, [...selected.values(), ...closure.values(), ...pool]);
       if (!target && resolver) target = await resolver.resolve(dependency) ?? undefined;
       if (!target || !candidateMatchesDependency(target, dependency)) {
         const dependencyName = dependency.versionId ?? dependency.projectId ?? dependency.fileName ?? 'unknown';
@@ -227,6 +228,40 @@ export async function solveModrinthSelection(
   const ranked = candidates
     .map((candidate, index) => ({ candidate, score: scoreCandidate(candidate, themeTokens, index) }))
     .sort((a, b) => b.score - a.score || a.candidate.version.versionId.localeCompare(b.candidate.version.versionId));
+
+  let lastBaselineFailure: SelectionRejection | undefined;
+  let baselineBranches = 0;
+  const chooseBaseline = async (index: number, chosen: Map<string, ModrinthCatalogCandidate>): Promise<Map<string, ModrinthCatalogCandidate> | undefined> => {
+    const groups = options.requiredProjects ?? [];
+    if (index === groups.length) return chosen;
+    const versions = groups[index];
+    if (versions.some((candidate) => chosen.has(candidate.version.projectId))) return chooseBaseline(index + 1, chosen);
+    for (const candidate of versions) {
+      if (++baselineBranches > 2000) {
+        lastBaselineFailure = { slug: candidate.project.slug, code: 'UNRESOLVED_DEPENDENCY', message: 'Baseline version search exceeded its limit.' };
+        return undefined;
+      }
+      const closure = await buildClosure(candidate, candidates, chosen, specification, options.resolveDependency, rules);
+      if (closure.rejection) { lastBaselineFailure = closure.rejection; continue; }
+      const next = new Map(chosen);
+      for (const item of closure.selected.values()) next.set(item.version.projectId, item);
+      if (next.size > specification.modCount.acceptedMaximum) {
+        lastBaselineFailure = { slug: candidate.project.slug, code: 'COUNT_LIMIT', message: `Required baseline ${candidate.project.slug} exceeds the maximum mod count.` };
+        continue;
+      }
+      const result = await chooseBaseline(index + 1, next);
+      if (result) return result;
+    }
+    return undefined;
+  };
+  const baselineSelection = await chooseBaseline(0, selected);
+  if (!baselineSelection) {
+    rejections.push(lastBaselineFailure ?? { slug: 'baseline', code: 'UNRESOLVED_DEPENDENCY', message: 'No compatible version of a required baseline mod was available.' });
+    return Object.freeze({ status: 'unsatisfiable', passed: false, selected: Object.freeze([]), rejections: Object.freeze(rejections),
+      target: specification.modCount.target, acceptedMinimum: specification.modCount.acceptedMinimum,
+      acceptedMaximum: specification.modCount.acceptedMaximum, count: 0 });
+  }
+  for (const [projectId, candidate] of baselineSelection) selected.set(projectId, candidate);
 
   for (const { candidate } of ranked) {
     if (selected.size >= specification.modCount.target) break;

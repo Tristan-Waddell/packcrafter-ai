@@ -47,6 +47,32 @@ function required(projectId: string): VersionDependency {
 }
 
 describe('solveModrinthSelection', () => {
+  it('includes required baseline mods before filling the requested count', async () => {
+    const baseline = candidate('baseline', 'baseline');
+    const themed = Array.from({ length: 20 }, (_, index) => candidate(`fixture-${index}`, `f${index}`));
+    const result = await solveModrinthSelection(specification, [...themed, baseline], { requiredProjects: [[baseline]] });
+    expect(result.passed).toBe(true);
+    expect(result.count).toBe(20);
+    expect(result.selected.map((item) => item.project.slug)).toContain('baseline');
+  });
+
+  it('fails when a required baseline cannot be resolved even if themed mods could fill the pack', async () => {
+    const baseline = candidate('baseline', 'baseline', [required('missing')]);
+    const themed = Array.from({ length: 20 }, (_, index) => candidate(`fixture-${index}`, `f${index}`));
+    const result = await solveModrinthSelection(specification, [...themed, baseline], { requiredProjects: [[baseline]] });
+    expect(result.status).toBe('unsatisfiable');
+    expect(result.rejections[0].code).toBe('UNRESOLVED_DEPENDENCY');
+  });
+
+  it('backtracks baseline versions when a later baseline mod pins a dependency', async () => {
+    const first = candidate('base-a', 'a');
+    const older = { ...first, version: { ...first.version, versionId: 'older-a' } };
+    const second = candidate('base-b', 'b', [{ projectId: 'a', versionId: 'older-a', type: 'required' }]);
+    const themed = Array.from({ length: 18 }, (_, index) => candidate(`f-${index}`, `f${index}`));
+    const result = await solveModrinthSelection(specification, [first, older, second, ...themed], { requiredProjects: [[first, older], [second]] });
+    expect(result.passed).toBe(true);
+    expect(result.selected.find((item) => item.project.projectId === 'a')?.version.versionId).toBe('older-a');
+  });
   it('selects required dependency closure atomically and terminates dependency cycles at the minimum boundary', async () => {
     const root = candidate('root-mod', 'root', [required('child')]);
     const child = candidate('child-mod', 'child', [required('root')]);

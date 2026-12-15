@@ -18,6 +18,18 @@ function jsonResponse(value: unknown): Response {
 }
 
 describe('ModrinthCatalog', () => {
+  it('uses project side metadata when version metadata has no environment', async () => {
+    const { environment: _environment, ...version } = versionFixture;
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/v2/project/fixture-mod') return jsonResponse({ ...projectFixture, client_side: 'required', server_side: 'unsupported' });
+      if (url.pathname === '/v2/project/a1b2c3d4/version') return jsonResponse([version]);
+      throw new Error(`Unexpected fixture request: ${url.pathname}`);
+    });
+    const catalog = new ModrinthCatalog({ apiBaseUrl: 'https://fixture.invalid/v2', fetch: fetchMock });
+    const result = await catalog.projectVersions('fixture-mod', specification);
+    expect(result[0].version.side).toEqual({ client: 'required', server: 'unsupported' });
+  });
   it('parses version and file identity, side metadata, and all dependency kinds from fixtures', async () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input));

@@ -23,13 +23,29 @@ The current implementation is a standalone TypeScript generator core with a fixe
 
 ```bash
 npm ci
+npm run build
+npm link
+packcrafter create --theme "cozy farming and exploration" --mods 40
 npm run typecheck
 npm test
 npm run generator:plan -- --theme "cozy farming and exploration" --mods 40
+npm run generator:generate -- --theme "cozy farming and exploration" --mods 40
 npm run generator:proof
 ```
 
 The real launch proof requires Java 17. Generated files go under `output/` and are ignored by Git.
+
+## Generate and verify a pack
+
+Run `npm ci`, `npm run build`, and `npm link` once from the repository to install the local `packcrafter` command. Then run `packcrafter create --theme "cozy farming and exploration" --mods 40` from any directory. Run `npm run build` again after changing the TypeScript source; the linked command uses the compiled output. The count must be a whole number from 20 to 120 and includes required dependencies; the final count can vary by up to 10%. The command needs internet access and Java 17. Use `--java "C:\path\to\java.exe"` to select Java and `--output output/my-packs` to choose the output directory. By default, output goes under `output/generated` in the directory where you run the command.
+
+The command looks up the latest stable Fabric Loader for the supported Minecraft version, searches Modrinth, resolves catalog dependencies, and checks compatibility. It starts an isolated Fabric server to verify it reaches the ready milestone and shuts down cleanly. If Fabric suggests installing or replacing a mod, the generator attempts repairs and can launch up to eight times by default (`--attempts` accepts 1–50). When a startup crash identifies one selected mod, it can try another version or remove the mod if the remaining pack still meets its constraints. A retry may test a different version of the same required project when Fabric's suggestion conflicts with an exact Modrinth version pin; this is recorded as a warning and the pack still has to pass the launch check. Repairs may be unavailable, ambiguous, repeated, or violate the pack's count or other compatibility constraints; in that case the run fails with diagnostics. Each attempt has its own workspace and log. The report records the selected loader, attempts, and applied repairs.
+
+Every generated pack includes the Fabric baseline: Sodium, Lithium, FerriteCore, Indium, Iris, Mod Menu, Just Enough Items (JEI), Xaero's Minimap, and Odyssey Quests. These mods and their dependencies count toward the requested total. If a required baseline cannot be resolved or verified, generation fails rather than silently omitting it. Client-only baseline mods are excluded from the dedicated-server launch check.
+
+Progress and report locations appear on stderr; the result is JSON on stdout. A successful run exits with code 0. Any failed gate exits nonzero. Each run writes a JSON report, including selection rejections, compatibility findings, and launch findings where available. When a server process starts, a separate `.server.log` contains the last 128 KiB of its output; the report also contains that log tail. Preparation errors appear in the report's `error` field. A failed launch can leave a draft `.mrpack` on disk: use it only if the report's status is `passed`.
+
+The launch check covers the dedicated server, not the graphical client or client-only mods. `npm run generator:proof` checks the fixed known-good fixture, while `npm run generator:launch-proof` launches that fixture; neither command verifies a newly generated pack. Use `packcrafter create --help` for command options.
 
 ## Archive
 

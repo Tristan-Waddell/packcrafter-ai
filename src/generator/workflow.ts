@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { randomUUID } from 'crypto';
 import archiver from 'archiver';
 import type { GenerationSpecification } from './contract';
 import { ModrinthCatalog, type ModrinthCatalogCandidate } from './catalog/modrinth';
@@ -8,18 +9,26 @@ import { validatePackCompatibility } from './validation/compatibilityValidator';
 import type { ModrinthPackManifest, PackProofInput } from './validation/types';
 import { prepareAndLaunchFabricServer } from './launch/fabricServerHarness';
 import type { LaunchProof } from './launch/types';
+import { latestStableFabricLoader } from './launch/fabricLoader';
+import { repairFromFabricLog, type RepairAction } from './launch/repair';
+import { BASELINE_MOD_SLUGS } from './baseline';
 
 export interface GenerationWorkflowOptions {
   readonly outputDirectory: string;
   readonly catalog?: ModrinthCatalog;
   readonly runLaunchProof?: boolean;
   readonly javaCommand?: string;
+  readonly onProgress?: (message: string) => void;
+  readonly resolveFabricLoader?: (minecraftVersion: string) => Promise<string>;
+  readonly maxLaunchAttempts?: number;
 }
 
 export interface GenerationWorkflowResult {
   readonly status: 'passed' | 'unsatisfiable' | 'validation-failed' | 'launch-failed' | 'launch-not-run';
   readonly artifactPath?: string;
   readonly reportPath: string;
+  readonly logPath?: string;
+  readonly stage?: string;
   readonly selection?: Readonly<{
     count: number;
     target: number;
@@ -30,6 +39,7 @@ export interface GenerationWorkflowResult {
   readonly compatibility?: ReturnType<typeof validatePackCompatibility>;
   readonly launch?: LaunchProof;
   readonly error?: string;
+  readonly attempts?: readonly { readonly launch: LaunchProof; readonly logPath: string; readonly repairs: readonly RepairAction[] }[];
 }
 
 function searchQueries(theme: string): string[] {
@@ -88,17 +98,35 @@ export async function generateModrinthPack(
   const outputDirectory = path.resolve(options.outputDirectory);
   await fs.promises.mkdir(outputDirectory, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const base = `packcrafter-${stamp}`;
+  const base = `packcrafter-${stamp}-${randomUUID().slice(0, 8)}`;
   const reportPath = path.join(outputDirectory, `${base}.report.json`);
+  let stage = 'catalog search';
+  const progress = (message: string): void => options.onProgress?.(message);
 
   try {
+    stage = 'Fabric loader lookup';
+    progress('Looking up the latest stable Fabric Loader...');
+    const fabricLoaderVersion = await (options.resolveFabricLoader ?? latestStableFabricLoader)(specification.platform.minecraftVersion);
+    specification = { ...specification, platform: { ...specification.platform, fabricLoaderVersion } };
+    stage = 'catalog search';
+    progress('Searching Modrinth for compatible mods...');
     const searchResults = await Promise.all(searchQueries(specification.intent.normalizedTheme).map((query) =>
       catalog.search(query, specification, { limit: 40 }),
     ));
+    stage = 'baseline lookup';
+    progress('Loading required baseline mods...');
+    const baseline = await Promise.all(BASELINE_MOD_SLUGS.map(async (slug) => {
+      const versions = await catalog.projectVersions(slug, specification);
+      if (!versions.length) throw new Error(`Required baseline mod ${slug} has no compatible version for this profile.`);
+      return versions;
+    }));
     const byVersion = new Map<string, ModrinthCatalogCandidate>();
-    for (const candidate of searchResults.flat()) byVersion.set(candidate.version.versionId, candidate);
+    for (const candidate of [...baseline.flat(), ...searchResults.flat()]) byVersion.set(candidate.version.versionId, candidate);
     const candidates = [...byVersion.values()];
+    stage = 'dependency selection';
+    progress(`Selecting mods and resolving dependencies from ${candidates.length} candidates...`);
     const selection = await solveModrinthSelection(specification, candidates, {
+      requiredProjects: baseline,
       resolveDependency: {
         resolve: (dependency) => catalog.resolveDependency(dependency, specification),
       },
@@ -121,9 +149,13 @@ export async function generateModrinthPack(
       return result;
     }
 
-    const manifest = makeManifest(specification, selection.selected);
-    const proofInput: PackProofInput = { specification, manifest, versions: selection.selected.map(({ version }) => version) };
-    const compatibility = validatePackCompatibility(proofInput);
+    stage = 'compatibility validation';
+    progress(`Checking compatibility of ${selection.count} selected mods...`);
+    let selected = [...selection.selected];
+    const baselineProjectIds = new Set(baseline.map((versions) => versions[0].version.projectId));
+    let manifest = makeManifest(specification, selected);
+    let proofInput: PackProofInput = { specification, manifest, versions: selected.map(({ version }) => version) };
+    let compatibility = validatePackCompatibility(proofInput);
     if (!compatibility.passed) {
       const result: GenerationWorkflowResult = {
         status: 'validation-failed', reportPath, selection: selectionSummary, compatibility,
@@ -133,38 +165,86 @@ export async function generateModrinthPack(
     }
 
     const artifactPath = path.join(outputDirectory, `${base}.mrpack`);
-    await writeMrpack(artifactPath, manifest);
     let launch: LaunchProof | undefined;
     let launchError: string | undefined;
+    let logPath: string | undefined;
+    const attempts: { launch: LaunchProof; logPath: string; repairs: readonly RepairAction[] }[] = [];
     if (options.runLaunchProof !== false) {
-      const workspaceDirectory = path.join(outputDirectory, `${base}-launch`);
-      try {
-        launch = await prepareAndLaunchFabricServer({
-          proofInput,
-          workspaceDirectory,
-          javaCommand: options.javaCommand,
-        });
-      } catch (error) {
-        launchError = error instanceof Error ? error.message : String(error);
+      stage = 'server launch';
+      const maxAttempts = options.maxLaunchAttempts ?? 8;
+      if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 50) throw new Error('maxLaunchAttempts must be an integer from 1 to 50.');
+      const fingerprint = (items: readonly ModrinthCatalogCandidate[]): string => items.map((item) => item.version.versionId).sort().join(',');
+      const seen = new Set([fingerprint(selected)]);
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        progress(`Launching Fabric server (attempt ${attempt}/${maxAttempts}); this can take several minutes...`);
+        try {
+          launch = await prepareAndLaunchFabricServer({ proofInput,
+            workspaceDirectory: path.join(outputDirectory, `${base}-launch-${attempt}`), javaCommand: options.javaCommand });
+        } catch (error) {
+          launchError = error instanceof Error ? error.message : String(error);
+          break;
+        }
+        logPath = path.join(outputDirectory, `${base}.attempt-${attempt}.server.log`);
+        await fs.promises.writeFile(logPath, launch.logTail, { flag: 'wx' });
+        const record: { launch: LaunchProof; logPath: string; repairs: readonly RepairAction[] } = { launch, logPath, repairs: [] };
+        attempts.push(record);
+        if (launch.passed || attempt === maxAttempts) break;
+        progress('Checking the launch failure for possible repairs...');
+        let repair: Awaited<ReturnType<typeof repairFromFabricLog>>;
+        try {
+          repair = await repairFromFabricLog(launch.logTail, selected, catalog, specification, candidates, seen);
+        } catch (error) {
+          launchError = `Could not look up suggested repairs: ${error instanceof Error ? error.message : String(error)}`;
+          break;
+        }
+        if (!repair.actions.length) break;
+        const removedBaseline = [...baselineProjectIds].filter((id) => !repair.selected.some((item) => item.version.projectId === id));
+        if (removedBaseline.length) {
+          launchError = `Repair would remove required baseline mod(s): ${selected.filter((item) => removedBaseline.includes(item.version.projectId)).map((item) => item.project.slug).join(', ')}.`;
+          break;
+        }
+        const nextFingerprint = fingerprint(repair.selected);
+        if (seen.has(nextFingerprint)) {
+          launchError = 'Repair would repeat a previously tested mod combination.';
+          break;
+        }
+        const repairedManifest = makeManifest(specification, repair.selected);
+        const repairedInput: PackProofInput = { specification, manifest: repairedManifest, versions: repair.selected.map(({ version }) => version), allowCatalogVersionOverrides: true };
+        const repairedCompatibility = validatePackCompatibility(repairedInput);
+        if (!repairedCompatibility.passed) {
+          launchError = `Suggested repairs could not be applied safely: ${repairedCompatibility.findings.map((finding) => finding.message).join(' ')}`;
+          break;
+        }
+        record.repairs = repair.actions;
+        seen.add(nextFingerprint);
+        selected = repair.selected;
+        manifest = repairedManifest;
+        proofInput = repairedInput;
+        compatibility = repairedCompatibility;
       }
     }
     const status = launch
       ? (launch.passed ? 'passed' : 'launch-failed')
       : options.runLaunchProof === false ? 'launch-not-run' : 'launch-failed';
+    stage = status === 'passed' || status === 'launch-not-run' ? 'artifact creation' : 'server launch';
+    await writeMrpack(artifactPath, manifest);
     const result: GenerationWorkflowResult = {
-      status, artifactPath, reportPath, selection: selectionSummary, compatibility,
+      status, artifactPath, reportPath, selection: { ...selectionSummary, count: selected.length }, compatibility,
+      ...(attempts.length ? { attempts } : {}),
       ...(launch ? { launch } : {}),
+      ...(logPath ? { logPath } : {}),
+      ...(status !== 'passed' ? { stage } : {}),
       ...(launchError ? { error: launchError } : {}),
     };
-    await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, selected: selection.selected.map(({ project, version }) => ({
+    await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, baseline: BASELINE_MOD_SLUGS, selected: selected.map(({ project, version }) => ({
       project: { projectId: project.projectId, slug: project.slug, title: project.title },
       version,
     })), ...result }, null, 2)}\n`, { flag: 'wx' });
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const result: GenerationWorkflowResult = { status: 'validation-failed', reportPath };
-    await fs.promises.writeFile(reportPath, `${JSON.stringify({ status: result.status, error: message }, null, 2)}\n`, { flag: 'wx' });
-    throw error;
+    const result: GenerationWorkflowResult = { status: 'validation-failed', reportPath, stage, error: message };
+    await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, ...result, stack: error instanceof Error ? error.stack : undefined }, null, 2)}\n`, { flag: 'wx' });
+    return result;
   }
 }

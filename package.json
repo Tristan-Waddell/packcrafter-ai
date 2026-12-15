@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Local-first, compatibility-checked Minecraft modpack generator",
   "main": "dist/generator/index.js",
+  "bin": {
+    "packcrafter": "dist/cli/packcrafter.js"
+  },
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",

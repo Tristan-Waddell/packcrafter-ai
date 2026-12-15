@@ -42,6 +42,19 @@ describe('compatibility proof', () => {
     expect(findingCodes(input)).toContain('REQUIRED_DEPENDENCY_MISSING');
   });
 
+  it('allows a same-project version override only when explicitly testing a repair', () => {
+    const input = mutableFixture();
+    input.versions[0].dependencies.push({ projectId: input.versions[1].projectId,
+      versionId: 'different-exact-version', type: 'required', fileName: null });
+    expect(validatePackCompatibility(input).passed).toBe(false);
+    input.allowCatalogVersionOverrides = true;
+    const proof = validatePackCompatibility(input);
+    expect(proof.passed).toBe(true);
+    expect(proof.findings).toContainEqual(expect.objectContaining({ code: 'CATALOG_VERSION_OVERRIDE', severity: 'warning' }));
+    input.versions[0].dependencies.at(-1).projectId = 'unknown-project';
+    expect(validatePackCompatibility(input).passed).toBe(false);
+  });
+
   it('rejects declared incompatibilities in either selected version identity form', () => {
     const input = mutableFixture();
     input.versions[0].dependencies.push({

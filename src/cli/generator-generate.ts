@@ -15,19 +15,36 @@ function option(name: string): string | undefined {
 
 async function main(): Promise<void> {
   if (process.argv.includes('--help')) {
-    process.stdout.write(`PackCrafter local generator\n\nUsage:\n  npm run generator:generate -- --theme "cozy farming and exploration" --mods 30 [--output output/generated] [--java java]\n\nThis searches Modrinth, selects a dependency-complete pack, validates it, writes a .mrpack and report, and runs a dedicated-server launch proof.\n`);
+    process.stdout.write(`PackCrafter local generator\n\nUsage:\n  packcrafter create --theme "cozy farming and exploration" --mods 30 [--output output/generated] [--java java] [--attempts 8]\n\nRequires internet access and Java 17. Mod count must be 20–120 and includes required dependencies.\nSearches Modrinth, checks compatibility and runs a dedicated-server launch proof.\nWrites a .mrpack, JSON report and bounded server log to the output directory.\nA failed launch may leave a draft .mrpack; check the report status before using it.\n`);
     return;
   }
-  const theme = option('theme');
-  const mods = option('mods');
+  const args = process.argv.slice(2);
+  const positional: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index].startsWith('--')) {
+      if (!args[index].includes('=')) index += 1;
+    } else {
+      positional.push(args[index]);
+    }
+  }
+  const positionalMods = positional.length >= 2 ? positional.pop() : undefined;
+  const theme = option('theme') ?? (positional.length ? positional.join(' ') : undefined);
+  const mods = option('mods') ?? positionalMods;
   if (!theme || !mods) throw new Error('Both --theme and --mods are required.');
   const specification = createGenerationSpecification({ theme, targetModCount: Number(mods) });
   const outputDirectory = path.resolve(option('output') ?? path.join('output', 'generated'));
   const result = await generateModrinthPack(specification, {
     outputDirectory,
     javaCommand: option('java'),
+    maxLaunchAttempts: option('attempts') === undefined ? undefined : Number(option('attempts')),
+    onProgress: (message) => process.stderr.write(`${message}\n`),
   });
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  const launch = result.launch && (({ logTail: _logTail, ...summary }) => summary)(result.launch);
+  const attempts = result.attempts?.map(({ launch: { logTail: _logTail, ...summary }, ...rest }) => ({ ...rest, launch: summary }));
+  process.stdout.write(`${JSON.stringify({ ...result, ...(launch ? { launch } : {}), ...(attempts ? { attempts } : {}) }, null, 2)}\n`);
+  process.stderr.write(`Report: ${result.reportPath}\n`);
+  if (result.logPath) process.stderr.write(`Server log (last 128 KiB): ${result.logPath}\n`);
+  if (result.error) process.stderr.write(`Error during ${result.stage ?? 'generation'}: ${result.error}\n`);
   if (result.status !== 'passed') process.exitCode = 1;
 }
 

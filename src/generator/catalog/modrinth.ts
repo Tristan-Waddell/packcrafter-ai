@@ -42,6 +42,8 @@ interface ProjectRecord {
   readonly categories: readonly string[];
   readonly downloads: number;
   readonly modifiedAt: string;
+  readonly clientSide?: unknown;
+  readonly serverSide?: unknown;
 }
 
 export class ModrinthCatalogError extends Error {
@@ -95,6 +97,8 @@ function parseProject(value: unknown): ProjectRecord {
     categories: requiredStringArray(value, 'categories'),
     downloads: requiredNumber(value, 'downloads'),
     modifiedAt,
+    clientSide: value.client_side,
+    serverSide: value.server_side,
   };
 }
 
@@ -196,7 +200,7 @@ function parseCandidate(
     return null;
   }
 
-  const environment = mapEnvironment(value.environment);
+  const environment = mapEnvironment(value.environment ?? { client: project.clientSide, server: project.serverSide });
   const version: SelectedModrinthVersion = Object.freeze({
     source: 'modrinth',
     projectId: project.id,
@@ -258,6 +262,19 @@ export class ModrinthCatalog {
     this.baseUrl = (options.apiBaseUrl ?? API_BASE_URL).replace(/\/$/, '');
     this.userAgent = options.userAgent ?? USER_AGENT;
     this.fetcher = options.fetch ?? fetch;
+  }
+
+  /** Fetch all compatible files for an exact project slug, without a search ranking. */
+  async projectVersions(slug: string, specification: GenerationSpecification): Promise<readonly ModrinthCatalogCandidate[]> {
+    const project = parseProject(await this.getJson(new URL(`${this.baseUrl}/project/${encodeURIComponent(slug)}`)));
+    const url = new URL(`${this.baseUrl}/project/${encodeURIComponent(project.id)}/version`);
+    url.searchParams.set('loaders', JSON.stringify([specification.platform.loader]));
+    url.searchParams.set('game_versions', JSON.stringify([specification.platform.minecraftVersion]));
+    url.searchParams.set('include_changelog', 'false');
+    const response = await this.getJson(url);
+    if (!Array.isArray(response)) throw new ModrinthCatalogError(`Modrinth returned an invalid version list for ${slug}.`);
+    return response.map((value) => parseCandidate(project, value, specification))
+      .filter((candidate): candidate is ModrinthCatalogCandidate => candidate !== null);
   }
 
   async search(

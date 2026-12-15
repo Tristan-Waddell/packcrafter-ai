@@ -46,7 +46,7 @@ export interface GenerationSpecification {
     edition: typeof GENERATOR_V1_PROFILE.edition;
     minecraftVersion: typeof GENERATOR_V1_PROFILE.minecraftVersion;
     loader: typeof GENERATOR_V1_PROFILE.loader;
-    fabricLoaderVersion: typeof GENERATOR_V1_PROFILE.fabricLoaderVersion;
+    fabricLoaderVersion: string;
     source: typeof GENERATOR_V1_PROFILE.source;
   }>;
   readonly modCount: Readonly<{
