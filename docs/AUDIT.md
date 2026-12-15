@@ -18,6 +18,41 @@ The repository has a useful skeleton: a typed TypeScript backend, a deterministi
 
 The recommended approach is to stabilize a narrow Modrinth-only vertical slice first: one Minecraft version, one loader, asynchronous jobs, version-aware dependency closure, conflict validation, durable artifacts, and an automated launcher smoke test. Billing and broad catalog support should remain out of the critical path until pack generation is trustworthy.
 
+## Project reset proposal — draft (2026-10-08)
+
+### Proposal
+
+Reset the active repository around a dependable Minecraft modpack generator. The first release should be a local-first, credential-free vertical slice for Minecraft Java 1.20.1, Fabric, and Modrinth. It accepts a theme and target mod count, resolves exact version-level dependencies, validates the completed `.mrpack`, and only reports success when the configured launch proof passes. Unsupported or unsatisfiable requests should fail with useful diagnostics.
+
+### Product boundary
+
+The active project will focus on the generator core, deterministic catalog and solver workflow, artifact/report creation, compatibility validation, and automated launch evidence. A CLI is the first product interface. A hosted API, accounts, billing, website, additional providers, loaders, game versions, and games are deferred until the local generator meets its compatibility and launch gates.
+
+### Reset and preservation
+
+The previous website, waitlist, account/billing implementation, older project-level generation pipeline, and their deployment/debug artifacts have been moved under `archive/legacy-project/`. The isolated `src/generator/` implementation, fixed known-good fixture, launch harness, generator CLI, and their current plan/contract/proof documentation remain active. The archive is reference material; new work should not import its runtime modules into the generator.
+
+### Proposed sequence
+
+1. Build a version-level Modrinth catalog adapter backed by recorded fixtures and a reproducible snapshot.
+2. Implement structured theme intent and a deterministic solver that commits candidates with their complete required-dependency closures.
+3. Enforce incompatible edges, curated conflicts, side metadata, and the dependency-inclusive count range.
+4. Produce a diagnostic report and `.mrpack`, then run both compatibility and launch gates before success.
+5. Add golden theme cases and repeatable end-to-end checks; only after these pass, propose durable jobs and a user-facing delivery surface.
+
+### First-release exit criteria
+
+- Every selected artifact is pinned to an exact compatible version and file.
+- Every required dependency resolves; all declared and curated conflicts are rejected.
+- Final pack size obeys the agreed dependency-inclusive count range.
+- Manifest, archive paths, file hashes, and report pass the compatibility validator.
+- Representative generated packs pass the supported launch milestone; the report states the limits of server-only proof.
+- Fixture-backed generation is deterministic and works without hosted-service credentials.
+
+This proposal carries forward the tested contract and proof harness, while treating the old app and generation runtime as archived reference. The detailed implementation steps remain in [the generator-first plan](GENERATOR_FIRST_PLAN.md).
+
+**Progress:** The version-level catalog and first selection pass are underway. The injectable Modrinth adapter searches only the locked profile, preserves exact version/file and dependency metadata, and can fetch missing dependency candidates. The selection pass adds required-dependency closures atomically and rejects conflicts and count-limit violations. Fixture coverage, a stable snapshot, structured intent, manifest/report building, and end-to-end generated-pack launch proof remain outstanding; these modules are not yet a production-ready generation workflow.
+
 ## What was verified
 
 | Check | Result | Notes |

@@ -1,0 +1,38 @@
+{
+  "id": "v1234567",
+  "project_id": "a1b2c3d4",
+  "author_id": "e5f6g7h8",
+  "featured": false,
+  "name": "Fixture release",
+  "version_number": "1.2.3",
+  "changelog": "Fixture version.",
+  "dependencies": [
+    { "version_id": "required1", "project_id": "required-project", "dependency_type": "required" },
+    { "version_id": null, "project_id": "optional-project", "dependency_type": "optional" },
+    { "version_id": null, "project_id": "incompatible-project", "dependency_type": "incompatible" },
+    { "version_id": null, "project_id": null, "file_name": "embedded-lib.jar", "dependency_type": "embedded" }
+  ],
+  "game_versions": ["1.20.1"],
+  "loaders": ["fabric"],
+  "version_type": "release",
+  "status": "listed",
+  "requested_status": "listed",
+  "date_published": "2026-09-01T12:00:00Z",
+  "downloads": 100,
+  "files": [
+    {
+      "hashes": {
+        "sha1": "0123456789abcdef0123456789abcdef01234567",
+        "sha512": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "url": "https://cdn.modrinth.com/data/a1b2c3d4/versions/v1234567/fixture-mod.jar",
+      "filename": "fixture-mod.jar",
+      "primary": true,
+      "size": 4096
+    }
+  ],
+  "environment": {
+    "client": "required",
+    "server": "optional"
+  }
+}

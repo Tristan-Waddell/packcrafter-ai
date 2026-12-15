@@ -1,0 +1,13 @@
+{
+  "hits": [
+    {
+      "project_id": "a1b2c3d4",
+      "slug": "fixture-mod",
+      "title": "Fixture Mod",
+      "description": "A stable catalog fixture for adapter contract coverage.",
+      "categories": ["technology", "fabric"],
+      "downloads": 12345,
+      "date_modified": "2026-09-01T12:00:00Z"
+    }
+  ]
+}
