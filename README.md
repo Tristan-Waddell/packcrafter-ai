@@ -1,6 +1,6 @@
 # PackCrafter AI
 
-PackCrafter is being reset around one goal: build a dependable Minecraft modpack generator that can prove a pack is compatible and can launch before it is delivered.
+PackCrafter is an experimental, local-first Minecraft modpack generator. It selects mods for a theme, builds a Modrinth pack, and checks whether its server starts. Contributions are welcome.
 
 ## First supported profile
 
@@ -10,7 +10,7 @@ PackCrafter is being reset around one goal: build a dependable Minecraft modpack
 - Required dependencies count toward the requested mod total
 - Invalid or unsatisfiable requests fail with evidence
 
-The current implementation is a standalone TypeScript generator core with a fixed known-good pack, compatibility validator, and dedicated-server launch proof. It has no dependency on the former website, auth, billing, or hosted runtime.
+The active project is a standalone TypeScript CLI and generator with a compatibility validator and dedicated-server launch check. It does not depend on the former website, authentication, billing, or hosted runtime. Generated packs are experimental: the launch check does not exercise the graphical client or client-only mods.
 
 ## Start here
 
@@ -20,6 +20,8 @@ The current implementation is a standalone TypeScript generator core with a fixe
 - [Proof harness and launch evidence](docs/GENERATOR_PROOF_HARNESS.md)
 
 ## Commands
+
+Requirements: Node.js 22, npm, Java 17, and internet access for generation and the launch check. The fixture-based unit tests run without live catalog access.
 
 ```bash
 npm ci
@@ -50,3 +52,9 @@ The launch check covers the dedicated server, not the graphical client or client
 ## Archive
 
 The previous website, waitlist, account/billing APIs, and project-level generation pipeline are preserved under [archive/legacy-project](archive/legacy-project/). Local generated outputs and build artifacts are preserved under `archive/legacy-project/generated/` and intentionally ignored by Git.
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks, and pull requests, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations, and [SECURITY.md](SECURITY.md) for vulnerability reporting.
+
+PackCrafter is available under the [MIT License](LICENSE). Third-party mods, Minecraft files, names, and artwork may be subject to their own licenses.
