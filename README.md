@@ -1,45 +1,36 @@
 # PackCrafter AI
 
-PackCrafter's mission is AI-powered Minecraft modpack generation. The generator is being rebuilt; the public application currently exposes only a coming-soon page and Neon-backed email waitlist.
+PackCrafter is being reset around one goal: build a dependable Minecraft modpack generator that can prove a pack is compatible and can launch before it is delivered.
 
-## Active surface
+## First supported profile
 
-- `GET /` — waitlist landing page
-- `GET /api/health` — runtime health
-- `POST /api/waitlist` — validated, deduplicated email signup
-- All legacy application APIs — `503` while the rebuild is underway
+- Minecraft Java 1.20.1 with Fabric
+- Modrinth as the only catalog source
+- `.mrpack` output and a diagnostic report
+- Required dependencies count toward the requested mod total
+- Invalid or unsatisfiable requests fail with evidence
 
-## Local development
+The current implementation is a standalone TypeScript generator core with a fixed known-good pack, compatibility validator, and dedicated-server launch proof. It has no dependency on the former website, auth, billing, or hosted runtime.
 
-Requirements: Node.js 22 and a Neon Postgres database.
+## Start here
 
-```bash
-npm install
-cp .env.example .env
-```
+- [Project proposal and audit](docs/AUDIT.md)
+- [Generator-first plan](docs/GENERATOR_FIRST_PLAN.md)
+- [Core contract](docs/GENERATOR_CORE_CONTRACT.md)
+- [Proof harness and launch evidence](docs/GENERATOR_PROOF_HARNESS.md)
 
-Apply `neon/migrations/001_create_waitlist.sql` to Neon, set the pooled `DATABASE_URL`, then run:
-
-```bash
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-## Validation
+## Commands
 
 ```bash
-npm run build
+npm ci
 npm run typecheck
 npm test
+npm run generator:plan -- --theme "cozy farming and exploration" --mods 40
+npm run generator:proof
 ```
 
-The historical generator remains in `src/` for redevelopment but is not mounted by the public server.
+The real launch proof requires Java 17. Generated files go under `output/` and are ignored by Git.
 
-## Deployment
+## Archive
 
-The application is configured for zero-config Express deployment on Vercel. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-
-## Audit
-
-See [AUDIT.md](AUDIT.md) for the repository audit and recovery roadmap.
+The previous website, waitlist, account/billing APIs, and project-level generation pipeline are preserved under [archive/legacy-project](archive/legacy-project/). Local generated outputs and build artifacts are preserved under `archive/legacy-project/generated/` and intentionally ignored by Git.

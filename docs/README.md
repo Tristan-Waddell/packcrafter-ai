@@ -1,25 +1,8 @@
-# Documentation
+# Project documentation
 
-This folder contains detailed documentation for PackCrafter.AI.
+- [Repository audit and current proposal](AUDIT.md)
+- [Generator-first plan](GENERATOR_FIRST_PLAN.md)
+- [Core contract](GENERATOR_CORE_CONTRACT.md)
+- [Proof harness and launch evidence](GENERATOR_PROOF_HARNESS.md)
 
-## Available Documentation
-
-### [Implementation Summary](IMPLEMENTATION_SUMMARY.md)
-Complete details on the deterministic generation pipeline:
-- 6-step architecture (Intent → Candidates → Scoring → Solving → Replacement → Building)
-- Test coverage (30 tests)
-- Performance characteristics
-- Production readiness checklist
-
-### [Deployment Guide](DEPLOYMENT.md)
-Production deployment instructions and configuration.
-
-### [Cleanup Summary](CLEANUP_SUMMARY.md)
-Recent codebase cleanup details:
-- Removed files (build outputs, old implementation)
-- Current clean structure
-- Verification results
-
----
-
-**For general project information, see [../README.md](../README.md)**
+The former app's implementation, deployment, and troubleshooting documents are preserved in `../archive/legacy-project/docs/` for reference.

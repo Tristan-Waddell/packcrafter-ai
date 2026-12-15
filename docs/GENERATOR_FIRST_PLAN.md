@@ -47,7 +47,12 @@ Before writing the new selection algorithm, define what “working” means in e
 
 The current launch coverage is deliberately named `fabric-dedicated-server`; it does not claim to prove graphical client rendering. See [GENERATOR_PROOF_HARNESS.md](./GENERATOR_PROOF_HARNESS.md).
 
-### 3. Build a version-level Modrinth catalog
+### 3. Build a version-level Modrinth catalog — in progress
+
+- [x] Add an injectable, bounded-concurrency Modrinth search/version adapter.
+- [x] Preserve exact version/file identity, hashes, release channel, side metadata, and required/optional/incompatible/embedded dependencies (including external filenames).
+- [x] Add fixture-backed parsing and adapter contract coverage.
+- [ ] Capture a stable, reviewed catalog snapshot for deterministic selection.
 
 - Treat a specific project version and file as the selectable unit, not a project.
 - Preserve project ID, version ID, file name, URL, hashes, size, release type, supported game versions/loaders, side metadata, and every dependency declaration.
@@ -55,7 +60,13 @@ The current launch coverage is deliberately named `fabric-dedicated-server`; it 
 - Use recorded Modrinth fixtures for deterministic tests and a cache/snapshot for live runs.
 - Keep the provider behind an interface so tests do not need network access.
 
-### 4. Build the compatibility solver
+### 4. Build the compatibility solver — in progress
+
+- [x] Add atomic required-dependency closure selection with exact version matching when version IDs are supplied.
+- [x] Reject unresolved edges, duplicate project versions, declared incompatibilities, curated conflicts, and closures above the hard maximum.
+- [x] Return an explicit unsatisfiable result when selection cannot reach the accepted minimum.
+- [x] Add fixture-backed tests for closure, cycles, count boundaries, and conflict behavior.
+- [ ] Replace the current theme-token ranking heuristic with the validated structured-intent scorer below.
 
 - Interpret the theme into a versioned, validated intent object.
 - Score exact versions, with deterministic tie-breaking and recorded reasons.

@@ -11,6 +11,8 @@ export interface VersionDependency {
   readonly projectId: string | null;
   readonly versionId: string | null;
   readonly type: ModrinthDependencyType;
+  /** Present for external dependencies that Modrinth cannot resolve to a project/version. */
+  readonly fileName?: string | null;
 }
 
 export interface SelectedModrinthVersion {

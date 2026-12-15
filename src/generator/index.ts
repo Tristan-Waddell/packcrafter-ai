@@ -8,7 +8,22 @@ export type {
 } from './contract';
 export { GeneratorContractError } from './errors';
 export type { GeneratorContractErrorCode } from './errors';
+export { ModrinthCatalog, ModrinthCatalogError } from './catalog/modrinth';
+export type {
+  ModrinthCatalogCandidate,
+  ModrinthCatalogOptions,
+  ModrinthProjectMetadata,
+  SearchCatalogOptions,
+} from './catalog/modrinth';
+export { solveModrinthSelection } from './solver/selectionSolver';
+export type {
+  DependencyCandidateResolver,
+  SelectionRejection,
+  SelectionResult,
+} from './solver/selectionSolver';
 export { validatePackCompatibility } from './validation/compatibilityValidator';
+export { generateModrinthPack } from './workflow';
+export type { GenerationWorkflowOptions, GenerationWorkflowResult } from './workflow';
 export { CURATED_CONFLICTS } from './validation/curatedConflicts';
 export type {
   CompatibilityFinding,

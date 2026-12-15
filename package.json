@@ -1,20 +1,17 @@
 {
   "name": "packcrafter-ai",
   "version": "1.0.0",
-  "description": "LLM-driven Minecraft mod pack generator using Modrinth and Anthropic Claude",
-  "main": "dist/index.js",
+  "description": "Local-first, compatibility-checked Minecraft modpack generator",
+  "main": "dist/generator/index.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
-    "lint": "eslint src/**/*.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "generator:plan": "npm run build --silent && node dist/cli/generator-plan.js",
+    "generator:generate": "npm run build --silent && node dist/cli/generator-generate.js",
     "generator:proof": "npm run build --silent && node dist/cli/generator-proof.js",
-    "generator:launch-proof": "npm run build --silent && node dist/cli/generator-launch-proof.js",
-    "debug:generate": "ts-node --transpile-only --project scripts/tsconfig.json scripts/test-generate.ts"
+    "generator:launch-proof": "npm run build --silent && node dist/cli/generator-launch-proof.js"
   },
   "vitest": {
     "test": {
@@ -34,25 +31,13 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.32.0",
-    "@neondatabase/serverless": "^1.1.0",
-    "@supabase/supabase-js": "^2.39.0",
-    "@types/archiver": "^6.0.2",
-    "@types/cors": "^2.8.17",
-    "@types/express": "^4.17.21",
-    "@types/node": "^22.7.0",
     "archiver": "^7.0.1",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.0",
-    "express-rate-limit": "^7.4.0",
-    "helmet": "^8.0.0",
-    "stripe": "^20.3.0",
-    "typescript": "^5.6.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "ts-node-dev": "^2.0.0",
+    "@types/archiver": "^6.0.2",
+    "@types/node": "^22.7.0",
+    "typescript": "^5.6.0",
     "vitest": "^4.0.18"
   },
   "engines": {
