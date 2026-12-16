@@ -1,6 +1,4 @@
 <img width="1280" height="320" alt="packcrafter-banner" src="https://github.com/user-attachments/assets/5ebc5105-6491-4e3c-a656-628910efb8c2" />
-
-
 An experimental Minecraft modpack generator. Give it a theme and a mod count, and it creates a Modrinth pack for Minecraft Java 1.20.1 with Fabric.
 
 ## Get started
