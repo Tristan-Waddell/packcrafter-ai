@@ -12,13 +12,6 @@ PackCrafter is an experimental, local-first Minecraft modpack generator. It sele
 
 The active project is a standalone TypeScript CLI and generator with a compatibility validator and dedicated-server launch check. It does not depend on the former website, authentication, billing, or hosted runtime. Generated packs are experimental: the launch check does not exercise the graphical client or client-only mods.
 
-## Start here
-
-- [Project proposal and audit](docs/AUDIT.md)
-- [Generator-first plan](docs/GENERATOR_FIRST_PLAN.md)
-- [Core contract](docs/GENERATOR_CORE_CONTRACT.md)
-- [Proof harness and launch evidence](docs/GENERATOR_PROOF_HARNESS.md)
-
 ## Commands
 
 Requirements: Node.js 22, npm, Java 17, and internet access for generation and the launch check. The fixture-based unit tests run without live catalog access.
@@ -48,10 +41,6 @@ Every generated pack includes the Fabric baseline: Sodium, Lithium, FerriteCore,
 Progress and report locations appear on stderr; the result is JSON on stdout. A successful run exits with code 0. Any failed gate exits nonzero. Each run writes a JSON report, including selection rejections, compatibility findings, and launch findings where available. When a server process starts, a separate `.server.log` contains the last 128 KiB of its output; the report also contains that log tail. Preparation errors appear in the report's `error` field. A failed launch can leave a draft `.mrpack` on disk: use it only if the report's status is `passed`.
 
 The launch check covers the dedicated server, not the graphical client or client-only mods. `npm run generator:proof` checks the fixed known-good fixture, while `npm run generator:launch-proof` launches that fixture; neither command verifies a newly generated pack. Use `packcrafter create --help` for command options.
-
-## Archive
-
-The previous website, waitlist, account/billing APIs, and project-level generation pipeline are preserved under [archive/legacy-project](archive/legacy-project/). Local generated outputs and build artifacts are preserved under `archive/legacy-project/generated/` and intentionally ignored by Git.
 
 ## Contributing and license
 
