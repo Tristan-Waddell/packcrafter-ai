@@ -17,7 +17,7 @@ npm test
 npm run build
 ```
 
-To try the CLI, run `npm link` once and then `packcrafter create --theme "cozy farming and exploration" --mods 20`. The CLI uses the compiled files, so rebuild after editing TypeScript. Generation and the server launch check download files from Modrinth, Fabric, and Minecraft and may take several minutes. They create local files under `output/` by default. See the [README](README.md) for options and verification limits.
+To try the CLI, run `npm link` once and then `packcrafter create --theme "cozy farming and exploration" --mods 20`. The CLI uses the compiled files, so rebuild after editing TypeScript. Generation and the server launch check download files from Modrinth, Fabric, and Minecraft and may take several minutes. They create local files under `output/` by default. See the [README](../README.md) for options and verification limits.
 
 ## Submit a change
 
@@ -28,4 +28,4 @@ To try the CLI, run `npm link` once and then `packcrafter create --theme "cozy f
 
 Don't commit generated packs, launch workspaces, secrets, or private logs. Remove sensitive information from reports before attaching them to an issue. PackCrafter's server launch proof does not cover client-only mods or rendering; describe that distinction when reporting a successful check.
 
-By submitting a contribution, you agree that it can be distributed under the [MIT License](LICENSE). Only submit material you have the right to contribute. Third-party mods, game files, names, and artwork may have their own licenses and are not automatically covered by this repository's license.
+By submitting a contribution, you agree that it can be distributed under the [MIT License](../LICENSE). Only submit material you have the right to contribute. Third-party mods, game files, names, and artwork may have their own licenses and are not automatically covered by this repository's license.

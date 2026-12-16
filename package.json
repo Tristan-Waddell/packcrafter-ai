@@ -9,20 +9,12 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "vitest run --dir src",
+    "test:watch": "vitest --dir src",
     "generator:plan": "npm run build --silent && node dist/cli/generator-plan.js",
     "generator:generate": "npm run build --silent && node dist/cli/generator-generate.js",
     "generator:proof": "npm run build --silent && node dist/cli/generator-proof.js",
     "generator:launch-proof": "npm run build --silent && node dist/cli/generator-launch-proof.js"
-  },
-  "vitest": {
-    "test": {
-      "exclude": [
-        "dist/**",
-        "src/dist/**"
-      ]
-    }
   },
   "keywords": [
     "minecraft",
