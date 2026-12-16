@@ -1,5 +1,6 @@
 <img width="1280" height="320" alt="packcrafter-banner" src="https://github.com/user-attachments/assets/5ebc5105-6491-4e3c-a656-628910efb8c2" />
 
+
 PackCrafter is an experimental, local-first Minecraft modpack generator. It selects mods for a theme, builds a Modrinth pack, and checks whether its server starts. Contributions are welcome.
 
 ## First supported profile
