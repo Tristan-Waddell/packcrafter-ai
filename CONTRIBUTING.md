@@ -4,7 +4,7 @@ Contributions are welcome, including bug reports, documentation, compatibility f
 
 ## Before you start
 
-PackCrafter's active scope is a local Minecraft Java 1.20.1 generator for Fabric and Modrinth. The previous application under `archive/legacy-project/` is reference material; active generator changes belong in `src/generator/` and `src/cli/`. See the [generator-first plan](docs/GENERATOR_FIRST_PLAN.md) for direction. For a large change or a new provider, loader, or Minecraft version, open an issue first so the approach can be discussed.
+PackCrafter's active scope is a local Minecraft Java 1.20.1 generator for Fabric and Modrinth. Generator changes belong in `src/generator/` and `src/cli/`. For a large change or a new provider, loader, or Minecraft version, open an issue first so the approach can be discussed.
 
 ## Set up
 

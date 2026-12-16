@@ -58,6 +58,11 @@ describe('generator v1 contract', () => {
     expect(specification.modCount.acceptedMaximum).toBe(38);
   });
 
+  it('caps the dependency-inclusive pack size at 80', () => {
+    const specification = createGenerationSpecification({ theme: 'adventure', targetModCount: 80 });
+    expect(specification.modCount).toMatchObject({ target: 80, acceptedMinimum: 72, acceptedMaximum: 80 });
+  });
+
   it.each([
     ['game', { game: 'hytale' }, 'UNSUPPORTED_GAME'],
     ['edition', { edition: 'bedrock' }, 'UNSUPPORTED_MINECRAFT_EDITION'],
@@ -72,7 +77,7 @@ describe('generator v1 contract', () => {
     })).toThrowError(expect.objectContaining({ code: expectedCode }));
   });
 
-  it.each([19, 20.5, 121, Number.NaN])(
+  it.each([19, 20.5, 81, 121, Number.NaN])(
     'rejects invalid target mod count %s',
     (targetModCount) => {
       expect(() => createGenerationSpecification({
@@ -103,7 +108,7 @@ describe('generator v1 contract', () => {
       source: 'modrinth',
       outputFormat: 'mrpack',
       minimumTargetModCount: 20,
-      maximumTargetModCount: 120,
+      maximumTargetModCount: 80,
       countTolerancePercent: 10,
     });
   });

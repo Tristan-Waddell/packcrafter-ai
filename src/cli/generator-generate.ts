@@ -15,7 +15,7 @@ function option(name: string): string | undefined {
 
 async function main(): Promise<void> {
   if (process.argv.includes('--help')) {
-    process.stdout.write(`PackCrafter local generator\n\nUsage:\n  packcrafter create --theme "cozy farming and exploration" --mods 30 [--output output/generated] [--java java] [--attempts 8]\n\nRequires internet access and Java 17. Mod count must be 20–120 and includes required dependencies.\nSearches Modrinth, checks compatibility and runs a dedicated-server launch proof.\nWrites a .mrpack, JSON report and bounded server log to the output directory.\nA failed launch may leave a draft .mrpack; check the report status before using it.\n`);
+    process.stdout.write(`PackCrafter local generator\n\nUsage:\n  packcrafter create --theme "cozy farming and exploration" --mods 30 [--output output/generated] [--java java] [--attempts 8]\n\nRequires internet access and Java 17. Mod count must be 20–80 and includes required dependencies. The final pack has at most 80 mods.\nSearches Modrinth, checks compatibility and runs a dedicated-server launch proof.\nWrites a .mrpack, JSON report and bounded server log to the output directory.\nA failed launch may leave a draft .mrpack; check the report status before using it.\n`);
     return;
   }
   const args = process.argv.slice(2);

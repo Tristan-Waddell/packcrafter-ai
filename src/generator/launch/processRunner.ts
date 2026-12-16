@@ -18,6 +18,7 @@ export function runLaunchProcess(input: LaunchProcessInput): Promise<LaunchProof
     let timedOut = false;
     let requestedStop = false;
     let settled = false;
+    let fatalShutdown: NodeJS.Timeout | undefined;
 
     const child = spawn(input.command, [...input.args], {
       cwd: input.cwd,
@@ -31,6 +32,10 @@ export function runLaunchProcess(input: LaunchProcessInput): Promise<LaunchProof
       if (!requestedStop && FABRIC_SERVER_READY_PATTERN.test(output)) {
         requestedStop = true;
         child.stdin.write('stop\n');
+      }
+      if (!requestedStop && /Failed to start the minecraft server/i.test(output)) {
+        if (fatalShutdown) clearTimeout(fatalShutdown);
+        fatalShutdown = setTimeout(() => child.kill('SIGTERM'), 8_000);
       }
     };
 
@@ -56,6 +61,7 @@ export function runLaunchProcess(input: LaunchProcessInput): Promise<LaunchProof
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
+      if (fatalShutdown) clearTimeout(fatalShutdown);
       if (forceKill) clearTimeout(forceKill);
 
       const classified = classifyFabricServerLog(output);

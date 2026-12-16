@@ -32,7 +32,7 @@ npm-debug.log*
 # Generated packs (temporary)
 output/
 *.mrpack
-archive/legacy-project/generated/
+/archive/
 
 # Debug run artifacts (logs, reports, generated packs)
 docs/debug-runs/

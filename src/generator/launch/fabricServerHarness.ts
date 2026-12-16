@@ -5,6 +5,7 @@ import { validatePackCompatibility } from '../validation/compatibilityValidator'
 import type { ModrinthPackManifest, PackProofInput } from '../validation/types';
 import { runLaunchProcess } from './processRunner';
 import type { LaunchProof } from './types';
+import { readFabricModId } from './fabricJar';
 
 const FABRIC_INSTALLER_VERSION = '1.0.3';
 
@@ -14,6 +15,8 @@ export interface FabricServerLaunchInput {
   readonly javaCommand?: string;
   readonly timeoutMs?: number;
   readonly maximumMemoryMb?: number;
+  /** Shared only within one generation, to reuse verified downloads across attempts. */
+  readonly downloadCache?: Map<string, Promise<Buffer>>;
 }
 
 async function download(url: string): Promise<Buffer> {
@@ -34,17 +37,33 @@ function hash(buffer: Buffer, algorithm: 'sha1' | 'sha512'): string {
 async function writeVerifiedMod(
   workspaceDirectory: string,
   file: ModrinthPackManifest['files'][number],
+  cache?: Map<string, Promise<Buffer>>,
 ): Promise<void> {
   if (file.env?.server === 'unsupported') return;
 
-  const body = await download(file.downloads[0]);
+  const key = `${file.hashes.sha512}:${file.downloads[0]}`;
+  let pending = cache?.get(key);
+  if (!pending) {
+    pending = download(file.downloads[0]);
+    if (cache && cache.size < 16 && file.fileSize <= 8 * 1024 * 1024) cache.set(key, pending);
+  }
+  let body: Buffer;
+  try {
+    body = await pending;
+  } catch (error) {
+    cache?.delete(key);
+    throw error;
+  }
   if (body.length !== file.fileSize) {
+    cache?.delete(key);
     throw new Error(`Downloaded size mismatch for ${file.path}.`);
   }
   if (file.hashes.sha1 && hash(body, 'sha1') !== file.hashes.sha1) {
+    cache?.delete(key);
     throw new Error(`Downloaded SHA-1 mismatch for ${file.path}.`);
   }
   if (file.hashes.sha512 && hash(body, 'sha512') !== file.hashes.sha512) {
+    cache?.delete(key);
     throw new Error(`Downloaded SHA-512 mismatch for ${file.path}.`);
   }
 
@@ -82,8 +101,39 @@ export async function prepareAndLaunchFabricServer(
     throw new Error(`Launch workspace must be empty: ${input.workspaceDirectory}.`);
   }
 
-  const modTasks = manifest.files.map((file) => () => writeVerifiedMod(input.workspaceDirectory, file));
+  const modTasks = manifest.files.map((file) => () => writeVerifiedMod(input.workspaceDirectory, file, input.downloadCache));
   await runPool(modTasks, 4);
+
+  const modIds = new Map<string, string>();
+  const duplicateLines: string[] = [];
+  const metadataWarnings: string[] = [];
+  for (const file of manifest.files) {
+    if (file.env?.server === 'unsupported') continue;
+    const jarPath = path.join(input.workspaceDirectory, file.path);
+    let id: string | undefined;
+    try {
+      id = await readFabricModId(jarPath);
+    } catch (error) {
+      metadataWarnings.push(`${file.path}: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    if (!id) continue;
+    const previous = modIds.get(id);
+    if (previous) {
+      duplicateLines.push(`Duplicate Fabric mod ID ${id} in ${previous} and ${file.path}.`);
+      duplicateLines.push(` - Remove mod '${id}' (${id}) duplicate (${jarPath}).`);
+    } else {
+      modIds.set(id, file.path);
+    }
+  }
+  if (duplicateLines.length) {
+    return {
+      gate: 'automated-launch-check', coverage: 'fabric-dedicated-server', milestone: 'fabric-dedicated-server-ready',
+      passed: false, durationMs: 0, exitCode: null, signal: null, timedOut: false,
+      findings: [{ code: 'DUPLICATE_FABRIC_MOD_ID', severity: 'error', message: 'Multiple server JARs declare the same Fabric mod ID.' }],
+      logTail: `${duplicateLines.join('\n')}\n`,
+    };
+  }
 
   const launcherUrl = [
     'https://meta.fabricmc.net/v2/versions/loader',
@@ -103,7 +153,7 @@ export async function prepareAndLaunchFabricServer(
   );
 
   const maximumMemoryMb = input.maximumMemoryMb ?? 1536;
-  return runLaunchProcess({
+  const proof = await runLaunchProcess({
     command: input.javaCommand ?? 'java',
     args: [
       `-Xms512M`,
@@ -115,4 +165,8 @@ export async function prepareAndLaunchFabricServer(
     cwd: input.workspaceDirectory,
     timeoutMs: input.timeoutMs ?? 180_000,
   });
+  if (!metadataWarnings.length) return proof;
+  return { ...proof, findings: [...proof.findings, ...metadataWarnings.map((message) => ({
+    code: 'FABRIC_METADATA_UNREADABLE', severity: 'warning' as const, message,
+  }))] };
 }

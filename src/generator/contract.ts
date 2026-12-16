@@ -20,7 +20,7 @@ export const GENERATOR_V1_PROFILE = Object.freeze({
   source: 'modrinth',
   outputFormat: 'mrpack',
   minimumTargetModCount: 20,
-  maximumTargetModCount: 120,
+  maximumTargetModCount: 80,
   countTolerancePercent: 10,
 } as const);
 
@@ -167,8 +167,9 @@ export function createGenerationSpecification(
   const acceptedMinimum = Math.ceil(
     (input.targetModCount * (100 - GENERATOR_V1_PROFILE.countTolerancePercent)) / 100,
   );
-  const acceptedMaximum = Math.floor(
-    (input.targetModCount * (100 + GENERATOR_V1_PROFILE.countTolerancePercent)) / 100,
+  const acceptedMaximum = Math.min(
+    GENERATOR_V1_PROFILE.maximumTargetModCount,
+    Math.floor((input.targetModCount * (100 + GENERATOR_V1_PROFILE.countTolerancePercent)) / 100),
   );
 
   return Object.freeze({

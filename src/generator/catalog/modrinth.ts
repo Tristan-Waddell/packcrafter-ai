@@ -257,6 +257,9 @@ export class ModrinthCatalog {
   private readonly baseUrl: string;
   private readonly userAgent: string;
   private readonly fetcher: typeof fetch;
+  private readonly requests = new Map<string, Promise<unknown>>();
+  private activeRequests = 0;
+  private readonly waiting: Array<() => void> = [];
 
   constructor(options: ModrinthCatalogOptions = {}) {
     this.baseUrl = (options.apiBaseUrl ?? API_BASE_URL).replace(/\/$/, '');
@@ -376,7 +379,34 @@ export class ModrinthCatalog {
   }
 
   private async getJson(url: URL): Promise<unknown> {
+    const key = url.toString();
+    const cached = this.requests.get(key);
+    if (cached) return cached;
+    const request = this.fetchJson(url);
+    this.requests.set(key, request);
+    try {
+      return await request;
+    } catch (error) {
+      this.requests.delete(key);
+      throw error;
+    }
+  }
+
+  private async fetchJson(url: URL): Promise<unknown> {
+    if (this.activeRequests >= 5) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    else this.activeRequests += 1;
+    try {
+      return await this.fetchJsonWithRetry(url);
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.activeRequests -= 1;
+    }
+  }
+
+  private async fetchJsonWithRetry(url: URL): Promise<unknown> {
     let response: Response;
+    for (let attempt = 0; ; attempt += 1) {
     try {
       response = await this.fetcher(url, {
         method: 'GET',
@@ -386,6 +416,12 @@ export class ModrinthCatalog {
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'network request failed';
       throw new ModrinthCatalogError(`Could not reach Modrinth: ${detail}`);
+    }
+    if (response.status !== 429 || attempt >= 3) break;
+    const retryAfter = response.headers.get('retry-after');
+    const seconds = retryAfter === null ? NaN : Number(retryAfter);
+    const delay = Number.isFinite(seconds) ? seconds * 1000 : 1000 * (2 ** attempt);
+    await new Promise((resolve) => setTimeout(resolve, Math.min(30_000, Math.max(0, delay))));
     }
     if (!response.ok) {
       throw new ModrinthCatalogError(`Modrinth returned HTTP ${response.status} for ${url.pathname}.`);
