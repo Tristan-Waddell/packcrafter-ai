@@ -12,6 +12,7 @@ import type { LaunchProof } from './launch/types';
 import { latestStableFabricLoader } from './launch/fabricLoader';
 import { repairFromFabricLog, type RepairAction } from './launch/repair';
 import { BASELINE_MOD_SLUGS } from './baseline';
+import { readFabricModId } from './launch/fabricJar';
 
 export interface GenerationWorkflowOptions {
   readonly outputDirectory: string;
@@ -169,17 +170,19 @@ export async function generateModrinthPack(
     let launchError: string | undefined;
     let logPath: string | undefined;
     const attempts: { launch: LaunchProof; logPath: string; repairs: readonly RepairAction[] }[] = [];
+    const downloadCache = new Map<string, Promise<Buffer>>();
     if (options.runLaunchProof !== false) {
       stage = 'server launch';
       const maxAttempts = options.maxLaunchAttempts ?? 8;
       if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 50) throw new Error('maxLaunchAttempts must be an integer from 1 to 50.');
       const fingerprint = (items: readonly ModrinthCatalogCandidate[]): string => items.map((item) => item.version.versionId).sort().join(',');
       const seen = new Set([fingerprint(selected)]);
+      const crashingProjects = new Map<string, number>();
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         progress(`Launching Fabric server (attempt ${attempt}/${maxAttempts}); this can take several minutes...`);
         try {
           launch = await prepareAndLaunchFabricServer({ proofInput,
-            workspaceDirectory: path.join(outputDirectory, `${base}-launch-${attempt}`), javaCommand: options.javaCommand });
+            workspaceDirectory: path.join(outputDirectory, `${base}-launch-${attempt}`), javaCommand: options.javaCommand, downloadCache });
         } catch (error) {
           launchError = error instanceof Error ? error.message : String(error);
           break;
@@ -192,12 +195,28 @@ export async function generateModrinthPack(
         progress('Checking the launch failure for possible repairs...');
         let repair: Awaited<ReturnType<typeof repairFromFabricLog>>;
         try {
-          repair = await repairFromFabricLog(launch.logTail, selected, catalog, specification, candidates, seen);
+          const runtimeIds = new Map<string, string>();
+          if (launch.logTail.includes('Mod resolution failed') || launch.logTail.includes('which is missing!') || launch.logTail.includes('Mixin')) {
+            const workspace = path.join(outputDirectory, `${base}-launch-${attempt}`, 'mods');
+            for (const candidate of selected) {
+              if (candidate.version.side.server === 'unsupported') continue;
+              try {
+                const id = await readFabricModId(path.join(workspace, candidate.version.file.filename));
+                if (id) runtimeIds.set(candidate.version.versionId, id);
+              } catch {
+                // Fabric's log and other selected files can still identify the mod.
+              }
+            }
+          }
+          repair = await repairFromFabricLog(launch.logTail, selected, catalog, specification, candidates, seen, runtimeIds, baselineProjectIds, crashingProjects);
         } catch (error) {
           launchError = `Could not look up suggested repairs: ${error instanceof Error ? error.message : String(error)}`;
           break;
         }
-        if (!repair.actions.length) break;
+        if (!repair.actions.length) {
+          launchError = 'No further supported repair could be identified from the launch log.';
+          break;
+        }
         const removedBaseline = [...baselineProjectIds].filter((id) => !repair.selected.some((item) => item.version.projectId === id));
         if (removedBaseline.length) {
           launchError = `Repair would remove required baseline mod(s): ${selected.filter((item) => removedBaseline.includes(item.version.projectId)).map((item) => item.project.slug).join(', ')}.`;

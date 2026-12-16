@@ -35,11 +35,13 @@
   "license": "MIT",
   "dependencies": {
     "archiver": "^7.0.1",
+    "yauzl": "^3.4.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/archiver": "^6.0.2",
     "@types/node": "^22.7.0",
+    "@types/yauzl": "^3.4.0",
     "typescript": "^5.6.0",
     "vitest": "^4.0.18"
   },

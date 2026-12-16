@@ -3,11 +3,33 @@ import type { ModrinthCatalog, ModrinthCatalogCandidate } from '../catalog/modri
 
 export interface RepairAction { readonly mod: string; readonly action: 'install' | 'replace' | 'remove'; readonly versionId: string; }
 
+function suggestedVersion(log: string, id: string): { version: string; minimum: boolean } | undefined {
+  for (const line of log.split(/\r?\n/)) {
+    const match = line.match(/^\s*- Replace mod '.+?' \(([a-z0-9_.-]+)\).*? with (?:mod '.+?' \([^)]+\), )?version ([0-9]+(?:\.[0-9]+)+)( or later)?[.,]/i);
+    if (match && match[1].toLowerCase() === id.toLowerCase()) return { version: match[2], minimum: !!match[3] };
+  }
+  return undefined;
+}
+
+function matchesSuggestedVersion(version: string, suggestion: { version: string; minimum: boolean }, minecraftVersion: string): boolean {
+  const withoutGamePrefix = version.startsWith(`${minecraftVersion}-`) ? version.slice(minecraftVersion.length + 1) : version;
+  const match = withoutGamePrefix.match(/(?:^|[^0-9])v?([0-9]+(?:\.[0-9]+)+)/i);
+  if (!match) return false;
+  const actual = match[1].split('.').map(Number);
+  const target = suggestion.version.split('.').map(Number);
+  for (let index = 0; index < Math.max(actual.length, target.length); index += 1) {
+    const difference = (actual[index] ?? 0) - (target[index] ?? 0);
+    if (difference) return suggestion.minimum && difference > 0;
+  }
+  return true;
+}
+
 /** Only attribute an entrypoint crash when its first cause names one selected JAR. */
 export function crashingEntrypointCandidate(log: string, selected: readonly ModrinthCatalogCandidate[]): ModrinthCatalogCandidate | undefined {
   const entrypoint = log.indexOf('Could not execute entrypoint stage');
   if (entrypoint < 0) return undefined;
-  const cause = log.indexOf('Caused by:', entrypoint);
+  const topLevelCause = /^Caused by:/m.exec(log.slice(entrypoint));
+  const cause = topLevelCause ? entrypoint + topLevelCause.index : -1;
   if (cause < 0) return undefined;
   const firstCause = log.slice(cause).split(/\r?\nCaused by:/)[0];
   const filenames = new Set([...firstCause.matchAll(/~\[([^\]\r\n]+\.jar)(?::[^\]]*)?\]/gi)].map((match) => match[1].toLowerCase()));
@@ -33,9 +55,13 @@ export async function repairFromFabricLog(
   log: string, selected: readonly ModrinthCatalogCandidate[], catalog: ModrinthCatalog,
   specification: GenerationSpecification, candidates: readonly ModrinthCatalogCandidate[] = [],
   seen: ReadonlySet<string> = new Set(),
+  runtimeIds: ReadonlyMap<string, string> = new Map(),
+  protectedProjects: ReadonlySet<string> = new Set(),
+  crashingProjects: Map<string, number> = new Map(),
 ): Promise<{ selected: ModrinthCatalogCandidate[]; actions: RepairAction[] }> {
   const next = [...selected];
   const actions: RepairAction[] = [];
+  const missingDependencies = new Set<string>();
   for (const suggestion of fabricSuggestions(log)) {
     if (['fabricloader', 'minecraft', 'java'].includes(suggestion.id.toLowerCase())) continue;
     const id = suggestion.id.toLowerCase().replace(/[_ ]/g, '-');
@@ -44,7 +70,8 @@ export async function repairFromFabricLog(
       const compact = (value: string): string => value.replace(/[-_.]/g, '');
       return slug === id || slug === `${id}-api` || compact(slug) === compact(id);
     };
-    const existing = next.findIndex(matches);
+    const matchingRuntime = next.filter((candidate) => runtimeIds.get(candidate.version.versionId)?.toLowerCase() === suggestion.id.toLowerCase());
+    const existing = matchingRuntime.length === 1 ? next.indexOf(matchingRuntime[0]) : next.findIndex(matches);
     if (suggestion.action === 'replace' && existing < 0) continue;
     if (suggestion.action === 'install' && existing >= 0) continue;
     const candidates = existing >= 0
@@ -53,29 +80,59 @@ export async function repairFromFabricLog(
     const projectId = existing >= 0 ? next[existing].version.projectId : undefined;
     const eligible = candidates.filter((candidate) => projectId ? candidate.version.projectId === projectId : matches(candidate));
     const distinctProjects = new Set(eligible.map((candidate) => candidate.version.projectId));
-    if (distinctProjects.size !== 1) continue;
-    const candidate = eligible.find((item) => item.version.releaseType === 'release') ?? eligible[0];
+    if (distinctProjects.size !== 1) {
+      if (suggestion.action === 'install') missingDependencies.add(suggestion.id.toLowerCase());
+      continue;
+    }
+    const constraint = suggestedVersion(log, suggestion.id);
+    const compatible = constraint ? eligible.filter((item) => matchesSuggestedVersion(item.version.versionNumber, constraint, specification.platform.minecraftVersion)) : eligible;
+    const candidate = compatible.find((item) => item.version.releaseType === 'release') ?? compatible[0];
     if (!candidate || (existing >= 0 && candidate.version.versionId === next[existing].version.versionId)) continue;
     if (existing >= 0) next[existing] = candidate;
     else next.push(candidate);
     actions.push({ mod: suggestion.id, action: suggestion.action, versionId: candidate.version.versionId });
   }
+  for (const line of log.split(/\r?\n/)) {
+    const missing = line.match(/^\s*- Mod '.+?' \(([a-z0-9_.-]+)\).*?requires .*? of (?:mod '.+?' \()?([a-z0-9_.-]+)\)?, which is missing!/i);
+    if (!missing || !missingDependencies.has(missing[2].toLowerCase())) continue;
+    const sources = next.filter((item) => runtimeIds.get(item.version.versionId)?.toLowerCase() === missing[1].toLowerCase());
+    if (sources.length !== 1 || protectedProjects.has(sources[0].version.projectId)) continue;
+    const source = sources[0];
+    next.splice(next.indexOf(source), 1);
+    actions.push({ mod: source.project.slug, action: 'remove', versionId: source.version.versionId });
+  }
+  // Fabric includes the exact JAR path when it recommends removing a mod.
+  // Match the filename against the selected files so similarly named projects
+  // cannot cause an unrelated mod to be removed.
+  for (const line of log.split(/\r?\n/)) {
+    const removal = line.match(/^\s*- Remove mod .+? \((?:[^()]*[\\/])([^\\/()]+\.jar)\)\.?$/i);
+    if (!removal) continue;
+    const matches = next.filter((item) => item.version.file.filename.toLowerCase() === removal[1].toLowerCase());
+    if (matches.length !== 1) continue;
+    const candidate = matches[0];
+    next.splice(next.indexOf(candidate), 1);
+    actions.push({ mod: candidate.project.slug, action: 'remove', versionId: candidate.version.versionId });
+  }
   if (actions.length === 0) {
-    const failed = crashingEntrypointCandidate(log, selected);
+    const mixinIds = new Set([...log.matchAll(/Mixin \[[^\r\n]*? from mod ([a-z0-9_.-]+)\][^\r\n]*? FAILED/gi)].map((match) => match[1].toLowerCase()));
+    const mixinCandidates = selected.filter((item) => mixinIds.has(runtimeIds.get(item.version.versionId)?.toLowerCase() ?? ''));
+    const failed = crashingEntrypointCandidate(log, selected) ?? (mixinCandidates.length === 1 ? mixinCandidates[0] : undefined);
     if (failed) {
+      const failureCount = (crashingProjects.get(failed.version.projectId) ?? 0) + 1;
+      crashingProjects.set(failed.version.projectId, failureCount);
       const index = next.indexOf(failed);
       const fingerprint = (items: readonly ModrinthCatalogCandidate[]): string => items.map((item) => item.version.versionId).sort().join(',');
       const alternatives = candidates.filter((item) => item.version.projectId === failed.version.projectId
         && item.version.versionId !== failed.version.versionId);
-      const alternative = alternatives.find((item) => {
+      const alternative = failureCount < 2 ? alternatives.find((item) => {
         const proposed = [...next];
         proposed[index] = item;
         return !seen.has(fingerprint(proposed));
-      });
+      }) : undefined;
       if (alternative) {
         next[index] = alternative;
         actions.push({ mod: failed.project.slug, action: 'replace', versionId: alternative.version.versionId });
-      } else {
+      } else if (!protectedProjects.has(failed.version.projectId)) {
         next.splice(index, 1);
         actions.push({ mod: failed.project.slug, action: 'remove', versionId: failed.version.versionId });
       }

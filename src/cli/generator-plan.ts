@@ -16,7 +16,7 @@ Usage:
 
 Options:
   --theme <text>         Required pack description
-  --mods <number>        Required target total, including dependencies (20-120)
+  --mods <number>        Required target total, including dependencies (20-80)
   --game <value>         Defaults to minecraft
   --edition <value>      Defaults to java
   --mc-version <value>   Defaults to 1.20.1
