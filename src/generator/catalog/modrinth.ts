@@ -373,7 +373,9 @@ export class ModrinthCatalog {
         const rank = (item: ModrinthCatalogCandidate) => item.version.releaseType === 'release'
           ? 0
           : item.version.releaseType === 'beta' ? 1 : 2;
-        return rank(a) - rank(b) || a.version.versionId.localeCompare(b.version.versionId);
+        // Modrinth returns project versions newest first. Preserve that order
+        // within each release channel instead of sorting opaque version IDs.
+        return rank(a) - rank(b);
       });
     return candidates[0] ?? null;
   }

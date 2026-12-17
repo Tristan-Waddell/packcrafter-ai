@@ -80,6 +80,8 @@ export interface PackProofInput {
   readonly curatedConflicts?: readonly CuratedConflict[];
   /** A launch-guided retry may test a different version of the same required project. */
   readonly allowCatalogVersionOverrides?: boolean;
+  /** Permit repair to prioritize a working pack over the requested minimum size. */
+  readonly allowBelowMinimum?: boolean;
 }
 
 export type CompatibilityFindingSeverity = 'error' | 'warning' | 'info';

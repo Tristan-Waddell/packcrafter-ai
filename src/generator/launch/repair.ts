@@ -1,7 +1,7 @@
 import type { GenerationSpecification } from '../contract';
 import type { ModrinthCatalog, ModrinthCatalogCandidate } from '../catalog/modrinth';
 
-export interface RepairAction { readonly mod: string; readonly action: 'install' | 'replace' | 'remove'; readonly versionId: string; }
+export interface RepairAction { readonly mod: string; readonly action: 'install' | 'replace' | 'remove'; readonly versionId: string; readonly reason?: string; }
 
 function suggestedVersion(log: string, id: string): { version: string; minimum: boolean } | undefined {
   for (const line of log.split(/\r?\n/)) {
@@ -73,7 +73,11 @@ export async function repairFromFabricLog(
     const matchingRuntime = next.filter((candidate) => runtimeIds.get(candidate.version.versionId)?.toLowerCase() === suggestion.id.toLowerCase());
     const existing = matchingRuntime.length === 1 ? next.indexOf(matchingRuntime[0]) : next.findIndex(matches);
     if (suggestion.action === 'replace' && existing < 0) continue;
-    if (suggestion.action === 'install' && existing >= 0) continue;
+    if (suggestion.action === 'install' && existing >= 0) {
+      // A client-only file is selected in the pack but is absent from the server.
+      if (next[existing].version.side?.server === 'unsupported') missingDependencies.add(suggestion.id.toLowerCase());
+      continue;
+    }
     const candidates = existing >= 0
       ? await catalog.projectVersions(next[existing].project.slug, specification)
       : await catalog.search(suggestion.id.replace(/_/g, ' '), specification, { limit: 20 });
@@ -86,7 +90,16 @@ export async function repairFromFabricLog(
     }
     const constraint = suggestedVersion(log, suggestion.id);
     const compatible = constraint ? eligible.filter((item) => matchesSuggestedVersion(item.version.versionNumber, constraint, specification.platform.minecraftVersion)) : eligible;
-    const candidate = compatible.find((item) => item.version.releaseType === 'release') ?? compatible[0];
+    const usable = suggestion.action === 'install' ? compatible.filter((item) => item.version.side?.server !== 'unsupported') : compatible;
+    const alternatives = usable.filter((item) => {
+      if (existing < 0) return true;
+      if (item.version.versionId === next[existing].version.versionId) return false;
+      const proposed = [...next];
+      proposed[existing] = item;
+      return !seen.has(proposed.map((entry) => entry.version.versionId).sort().join(','));
+    });
+    const candidate = alternatives.find((item) => item.version.releaseType === 'release') ?? alternatives[0];
+    if (suggestion.action === 'install' && !candidate) missingDependencies.add(suggestion.id.toLowerCase());
     if (!candidate || (existing >= 0 && candidate.version.versionId === next[existing].version.versionId)) continue;
     if (existing >= 0) next[existing] = candidate;
     else next.push(candidate);
@@ -99,7 +112,7 @@ export async function repairFromFabricLog(
     if (sources.length !== 1 || protectedProjects.has(sources[0].version.projectId)) continue;
     const source = sources[0];
     next.splice(next.indexOf(source), 1);
-    actions.push({ mod: source.project.slug, action: 'remove', versionId: source.version.versionId });
+    actions.push({ mod: source.project.slug, action: 'remove', versionId: source.version.versionId, reason: `Server dependency ${missing[2]} is unavailable.` });
   }
   // Fabric includes the exact JAR path when it recommends removing a mod.
   // Match the filename against the selected files so similarly named projects
@@ -138,11 +151,30 @@ export async function repairFromFabricLog(
       }
     }
   }
+  // Remove dependants of removed projects rather than restoring a broken mod.
+  // Keep protected dependants intact: the compatibility gate will explain why
+  // the proposed repair cannot be applied.
+  const removedProjects = new Set(selected.filter((item) => !next.some((other) => other.version.projectId === item.version.projectId)).map((item) => item.version.projectId));
+  const removedVersions = new Set(selected.filter((item) => removedProjects.has(item.version.projectId)).map((item) => item.version.versionId));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const item of [...next]) {
+      const missing = item.version.dependencies.find((dependency) => dependency.type === 'required' && ((dependency.projectId && removedProjects.has(dependency.projectId)) || (dependency.versionId && removedVersions.has(dependency.versionId))));
+      if (!missing || protectedProjects.has(item.version.projectId)) continue;
+      next.splice(next.indexOf(item), 1);
+      removedProjects.add(item.version.projectId);
+      removedVersions.add(item.version.versionId);
+      actions.push({ mod: item.project.slug, action: 'remove', versionId: item.version.versionId, reason: 'Required dependency was removed during repair.' });
+      changed = true;
+    }
+  }
   // Modrinth may declare dependencies of an installed repair which Fabric's
   // original error could not yet see. Resolve those before validating a retry.
   for (let index = 0; index < next.length; index += 1) {
     for (const dependency of next[index].version.dependencies) {
       if (dependency.type !== 'required') continue;
+      if ((dependency.projectId && removedProjects.has(dependency.projectId)) || (dependency.versionId && removedVersions.has(dependency.versionId))) continue;
       const present = next.find((item) => dependency.versionId
         ? item.version.versionId === dependency.versionId && (!dependency.projectId || item.version.projectId === dependency.projectId)
         : dependency.projectId && item.version.projectId === dependency.projectId);

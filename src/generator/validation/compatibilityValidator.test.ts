@@ -122,5 +122,10 @@ describe('compatibility proof', () => {
     input.manifest.files = input.manifest.files.slice(0, 10);
 
     expect(findingCodes(input)).toContain('MOD_COUNT_OUT_OF_RANGE');
+    input.allowBelowMinimum = true;
+    expect(findingCodes(input)).not.toContain('MOD_COUNT_OUT_OF_RANGE');
+    expect(findingCodes(input)).toContain('MOD_COUNT_BELOW_REQUESTED_MINIMUM');
+    input.specification.modCount.acceptedMaximum = 5;
+    expect(findingCodes(input)).toContain('MOD_COUNT_OUT_OF_RANGE');
   });
 });

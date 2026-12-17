@@ -4,6 +4,9 @@ import * as path from 'path';
 import { createGenerationSpecification } from '../generator/contract';
 import { GeneratorContractError } from '../generator/errors';
 import { generateModrinthPack } from '../generator/workflow';
+import { getOpenRouterKey } from './credentials';
+import { readConfig, selectOpenRouterModel } from './config';
+import { parseThemeSearchMode } from './themeSearchMode';
 
 function option(name: string): string | undefined {
   const prefix = `--${name}=`;
@@ -15,7 +18,7 @@ function option(name: string): string | undefined {
 
 async function main(): Promise<void> {
   if (process.argv.includes('--help')) {
-    process.stdout.write(`PackCrafter local generator\n\nUsage:\n  packcrafter create --theme "cozy farming and exploration" --mods 30 [--output output/generated] [--java java] [--attempts 8]\n\nRequires internet access and Java 17. Mod count must be 20–80 and includes required dependencies. The final pack has at most 80 mods.\nSearches Modrinth, checks compatibility and runs a dedicated-server launch proof.\nWrites a .mrpack, JSON report and bounded server log to the output directory.\nA failed launch may leave a draft .mrpack; check the report status before using it.\n`);
+    process.stdout.write(`PackCrafter local generator\n\nUsage:\n  packcrafter create --theme "cozy farming and exploration" --mods 30 [--theme-search classic|ai] [--openrouter-model MODEL] [--output output/generated] [--java java] [--attempts 8]\n\nAI search is the default. It uses the configured OpenRouter model (openrouter/free by default) and falls back to classic search if unavailable. Use --theme-search classic to skip AI.\nRequires internet access and Java 17. Mod count must be 20–80 and includes required dependencies. The final pack has at most 80 mods.\nSearches Modrinth, checks compatibility and runs a dedicated-server launch proof.\nWrites a .mrpack, JSON report and bounded server log to the output directory.\nA failed launch may leave a draft .mrpack; check the report status before using it.\n`);
     return;
   }
   const args = process.argv.slice(2);
@@ -33,8 +36,15 @@ async function main(): Promise<void> {
   if (!theme || !mods) throw new Error('Both --theme and --mods are required.');
   const specification = createGenerationSpecification({ theme, targetModCount: Number(mods) });
   const outputDirectory = path.resolve(option('output') ?? path.join('output', 'generated'));
+  const themeSearch = parseThemeSearchMode(option('theme-search'));
+  const openRouterApiKey = themeSearch === 'ai'
+    ? await getOpenRouterKey()
+    : undefined;
   const result = await generateModrinthPack(specification, {
     outputDirectory,
+    themeSearch,
+    openRouterApiKey,
+    openRouterModel: themeSearch === 'ai' ? selectOpenRouterModel(await readConfig(), option('openrouter-model')) : option('openrouter-model'),
     javaCommand: option('java'),
     maxLaunchAttempts: option('attempts') === undefined ? undefined : Number(option('attempts')),
     onProgress: (message) => process.stderr.write(`${message}\n`),

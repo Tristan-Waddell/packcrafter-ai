@@ -13,6 +13,7 @@ import { latestStableFabricLoader } from './launch/fabricLoader';
 import { repairFromFabricLog, type RepairAction } from './launch/repair';
 import { BASELINE_MOD_SLUGS } from './baseline';
 import { readFabricModId } from './launch/fabricJar';
+import { planThemeSearch, type ThemeSearch } from './themeInterpreter';
 
 export interface GenerationWorkflowOptions {
   readonly outputDirectory: string;
@@ -22,6 +23,9 @@ export interface GenerationWorkflowOptions {
   readonly onProgress?: (message: string) => void;
   readonly resolveFabricLoader?: (minecraftVersion: string) => Promise<string>;
   readonly maxLaunchAttempts?: number;
+  readonly themeSearch?: 'classic' | 'ai';
+  readonly openRouterModel?: string;
+  readonly openRouterApiKey?: string;
 }
 
 export interface GenerationWorkflowResult {
@@ -41,12 +45,7 @@ export interface GenerationWorkflowResult {
   readonly launch?: LaunchProof;
   readonly error?: string;
   readonly attempts?: readonly { readonly launch: LaunchProof; readonly logPath: string; readonly repairs: readonly RepairAction[] }[];
-}
-
-function searchQueries(theme: string): string[] {
-  const words = theme.toLowerCase().match(/[a-z0-9][a-z0-9-]{2,}/g) ?? [];
-  const queries = [theme.trim(), ...words];
-  return [...new Set(queries)].slice(0, 6);
+  readonly themeSearch?: ThemeSearch;
 }
 
 function makeManifest(specification: GenerationSpecification, candidates: readonly ModrinthCatalogCandidate[]): ModrinthPackManifest {
@@ -102,6 +101,7 @@ export async function generateModrinthPack(
   const base = `packcrafter-${stamp}-${randomUUID().slice(0, 8)}`;
   const reportPath = path.join(outputDirectory, `${base}.report.json`);
   let stage = 'catalog search';
+  let themeSearch: GenerationWorkflowResult['themeSearch'];
   const progress = (message: string): void => options.onProgress?.(message);
 
   try {
@@ -111,7 +111,10 @@ export async function generateModrinthPack(
     specification = { ...specification, platform: { ...specification.platform, fabricLoaderVersion } };
     stage = 'catalog search';
     progress('Searching Modrinth for compatible mods...');
-    const searchResults = await Promise.all(searchQueries(specification.intent.normalizedTheme).map((query) =>
+    themeSearch = await planThemeSearch(specification.intent.normalizedTheme, {
+      mode: options.themeSearch, model: options.openRouterModel, apiKey: options.openRouterApiKey, onProgress: progress,
+    });
+    const searchResults = await Promise.all(themeSearch.queries.map((query) =>
       catalog.search(query, specification, { limit: 40 }),
     ));
     stage = 'baseline lookup';
@@ -122,12 +125,16 @@ export async function generateModrinthPack(
       return versions;
     }));
     const byVersion = new Map<string, ModrinthCatalogCandidate>();
-    for (const candidate of [...baseline.flat(), ...searchResults.flat()]) byVersion.set(candidate.version.versionId, candidate);
+    const searchCandidates = themeSearch.mode === 'ai'
+      ? Array.from({ length: Math.max(0, ...searchResults.map((result) => result.length)) }, (_, index) => searchResults.map((result) => result[index]).filter((candidate): candidate is ModrinthCatalogCandidate => candidate !== undefined)).flat()
+      : searchResults.flat();
+    for (const candidate of [...baseline.flat(), ...searchCandidates]) byVersion.set(candidate.version.versionId, candidate);
     const candidates = [...byVersion.values()];
     stage = 'dependency selection';
     progress(`Selecting mods and resolving dependencies from ${candidates.length} candidates...`);
     const selection = await solveModrinthSelection(specification, candidates, {
       requiredProjects: baseline,
+      ...(themeSearch.mode === 'ai' ? { themeConcepts: [...themeSearch.queries.slice(1), ...(themeSearch.traits ?? [])] } : {}),
       resolveDependency: {
         resolve: (dependency) => catalog.resolveDependency(dependency, specification),
       },
@@ -144,7 +151,7 @@ export async function generateModrinthPack(
       const result: GenerationWorkflowResult = {
         status: 'unsatisfiable',
         reportPath,
-        selection: selectionSummary,
+        selection: selectionSummary, themeSearch,
       };
       await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, ...result }, null, 2)}\n`, { flag: 'wx' });
       return result;
@@ -159,7 +166,7 @@ export async function generateModrinthPack(
     let compatibility = validatePackCompatibility(proofInput);
     if (!compatibility.passed) {
       const result: GenerationWorkflowResult = {
-        status: 'validation-failed', reportPath, selection: selectionSummary, compatibility,
+        status: 'validation-failed', reportPath, selection: selectionSummary, compatibility, themeSearch,
       };
       await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, ...result }, null, 2)}\n`, { flag: 'wx' });
       return result;
@@ -228,7 +235,7 @@ export async function generateModrinthPack(
           break;
         }
         const repairedManifest = makeManifest(specification, repair.selected);
-        const repairedInput: PackProofInput = { specification, manifest: repairedManifest, versions: repair.selected.map(({ version }) => version), allowCatalogVersionOverrides: true };
+        const repairedInput: PackProofInput = { specification, manifest: repairedManifest, versions: repair.selected.map(({ version }) => version), allowCatalogVersionOverrides: true, allowBelowMinimum: true };
         const repairedCompatibility = validatePackCompatibility(repairedInput);
         if (!repairedCompatibility.passed) {
           launchError = `Suggested repairs could not be applied safely: ${repairedCompatibility.findings.map((finding) => finding.message).join(' ')}`;
@@ -246,9 +253,9 @@ export async function generateModrinthPack(
       ? (launch.passed ? 'passed' : 'launch-failed')
       : options.runLaunchProof === false ? 'launch-not-run' : 'launch-failed';
     stage = status === 'passed' || status === 'launch-not-run' ? 'artifact creation' : 'server launch';
-    await writeMrpack(artifactPath, manifest);
+    if (status === 'passed' || status === 'launch-not-run') await writeMrpack(artifactPath, manifest);
     const result: GenerationWorkflowResult = {
-      status, artifactPath, reportPath, selection: { ...selectionSummary, count: selected.length }, compatibility,
+      status, ...(status === 'passed' || status === 'launch-not-run' ? { artifactPath } : {}), reportPath, selection: { ...selectionSummary, count: selected.length }, compatibility, themeSearch,
       ...(attempts.length ? { attempts } : {}),
       ...(launch ? { launch } : {}),
       ...(logPath ? { logPath } : {}),
@@ -262,7 +269,7 @@ export async function generateModrinthPack(
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const result: GenerationWorkflowResult = { status: 'validation-failed', reportPath, stage, error: message };
+    const result: GenerationWorkflowResult = { status: 'validation-failed', reportPath, stage, error: message, ...(themeSearch ? { themeSearch } : {}) };
     await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, ...result, stack: error instanceof Error ? error.stack : undefined }, null, 2)}\n`, { flag: 'wx' });
     return result;
   }
