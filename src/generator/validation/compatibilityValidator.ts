@@ -338,8 +338,11 @@ export function validatePackCompatibility(input: PackProofInput): CompatibilityP
   }
 
   const selectedCount = input.versions.length;
+  if (input.allowBelowMinimum && selectedCount < input.specification.modCount.acceptedMinimum) {
+    findings.push({ code: 'MOD_COUNT_BELOW_REQUESTED_MINIMUM', severity: 'warning', message: `Repair reduced the pack to ${selectedCount} mods, below the requested minimum of ${input.specification.modCount.acceptedMinimum}.` });
+  }
   if (
-    selectedCount < input.specification.modCount.acceptedMinimum
+    (!input.allowBelowMinimum && selectedCount < input.specification.modCount.acceptedMinimum)
     || selectedCount > input.specification.modCount.acceptedMaximum
   ) {
     addFinding(

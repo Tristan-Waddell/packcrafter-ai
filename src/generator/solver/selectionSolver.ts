@@ -31,6 +31,7 @@ export interface SelectionResult {
 }
 
 interface SelectionSolverOptions {
+  readonly themeConcepts?: readonly string[];
   readonly resolveDependency?: DependencyCandidateResolver;
   readonly curatedConflicts?: readonly CuratedConflict[];
   readonly requiredProjects?: readonly (readonly ModrinthCatalogCandidate[])[];
@@ -225,6 +226,11 @@ export async function solveModrinthSelection(
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((token) => token.length > 2);
+  if (options.themeConcepts) {
+    for (const token of options.themeConcepts.flatMap((concept) => concept.toLowerCase().split(/[^a-z0-9]+/))) {
+      if (token.length > 2 && !themeTokens.includes(token)) themeTokens.push(token);
+    }
+  }
   const ranked = candidates
     .map((candidate, index) => ({ candidate, score: scoreCandidate(candidate, themeTokens, index) }))
     .sort((a, b) => b.score - a.score || a.candidate.version.versionId.localeCompare(b.candidate.version.versionId));

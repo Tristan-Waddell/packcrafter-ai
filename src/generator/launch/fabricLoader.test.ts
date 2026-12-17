@@ -72,6 +72,21 @@ it('uses Fabric runtime IDs and selects the exact requested version', async () =
   expect(result.selected).toEqual([wanted]);
 });
 
+it('tries an untested version when Fabric requests any compatible replacement', async () => {
+  const make = (id: string): ModrinthCatalogCandidate => ({
+    project: { projectId: 'project', slug: 'medieval-origins' },
+    version: { projectId: 'project', versionId: id, releaseType: 'release', dependencies: [] },
+  } as unknown as ModrinthCatalogCandidate);
+  const current = make('current');
+  const tried = make('tried');
+  const alternative = make('alternative');
+  const catalog = { projectVersions: async () => [current, tried, alternative] } as unknown as ModrinthCatalog;
+  const spec = createGenerationSpecification({ theme: 'medieval dragons', targetModCount: 30 });
+  const log = " - Replace mod 'Medieval Origins Revival' (medievalorigins) 6.7.9 with any version that is compatible with:\n - icarus 2.14.1";
+  const result = await repairFromFabricLog(log, [current], catalog, spec, [], new Set(['tried']), new Map([['current', 'medievalorigins']]));
+  expect(result.selected).toEqual([alternative]);
+});
+
 it('handles a Minecraft version prefix when matching Fabric minimum versions', async () => {
   const make = (id: string, versionNumber: string): ModrinthCatalogCandidate => ({
     project: { projectId: 'lib', slug: 'collective' },
@@ -105,9 +120,34 @@ it('removes the identified requiring mod when its missing dependency cannot be f
   const log = " - Install cratedelight, any version.\n - Mod 'Farming Experience' (farmingexperience) 1.0 requires any version of cratedelight, which is missing!";
   const ids = new Map([['v1', 'farmingexperience']]);
   const result = await repairFromFabricLog(log, [candidate], catalog, specification, [], new Set(), ids);
-  expect(result.actions).toEqual([{ mod: 'farming-experience-core', action: 'remove', versionId: 'v1' }]);
+  expect(result.actions).toEqual([{ mod: 'farming-experience-core', action: 'remove', versionId: 'v1', reason: 'Server dependency cratedelight is unavailable.' }]);
   const protectedResult = await repairFromFabricLog(log, [candidate], catalog, specification, [], new Set(), ids, new Set(['project']));
   expect(protectedResult.selected).toEqual([candidate]);
+});
+
+it('removes server mods requiring client-only dependencies and their dependants', async () => {
+  const make = (slug: string, id: string, side: string, dependencies: unknown[] = []) => ({
+    project: { slug }, version: { projectId: slug, versionId: id, side: { server: side }, dependencies, file: { filename: `${slug}.jar` } },
+  } as unknown as ModrinthCatalogCandidate);
+  const polytone = make('polytone', 'poly', 'unsupported');
+  const indium = make('indium', 'indium', 'unsupported');
+  const believe = make('believe-mod', 'believe', 'optional');
+  const timber = make('timber-frames', 'timber', 'optional');
+  const addon = make('addon', 'addon', 'optional', [{ type: 'required', projectId: 'believe-mod', versionId: null }]);
+  const log = " - Install polytone, version 1.20-3.2.9 or later.\n - Install indium, version 1.0.36+mc1.20.1.\n - Mod 'Believe Mod' (believemod) 1.20.1 requires version 1.20-3.2.9 or later of polytone, which is missing!\n - Mod 'Timber Frames' (timber_frames) 3.0 requires version 1.0.36+mc1.20.1 of indium, which is missing!";
+  const ids = new Map([['believe', 'believemod'], ['timber', 'timber_frames']]);
+  const result = await repairFromFabricLog(log, [polytone, indium, believe, timber, addon], {} as ModrinthCatalog, createGenerationSpecification({ theme: 'farming', targetModCount: 20 }), [], new Set(), ids);
+  expect(result.selected).toEqual([polytone, indium]);
+  expect(result.actions.map((action) => action.mod)).toEqual(['believe-mod', 'timber-frames', 'addon']);
+});
+
+it('does not install a client-only dependency as a server repair', async () => {
+  const source = { project: { slug: 'source' }, version: { projectId: 'source', versionId: 'source', dependencies: [] } } as unknown as ModrinthCatalogCandidate;
+  const client = { project: { slug: 'polytone' }, version: { projectId: 'poly', versionId: 'poly', releaseType: 'release', side: { server: 'unsupported' }, dependencies: [] } } as unknown as ModrinthCatalogCandidate;
+  const catalog = { search: async () => [client] } as unknown as ModrinthCatalog;
+  const result = await repairFromFabricLog(" - Install polytone, any version.\n - Mod 'Source' (source) 1.0 requires any version of polytone, which is missing!", [source], catalog, createGenerationSpecification({ theme: 'farming', targetModCount: 20 }), [], new Set(), new Map([['source', 'source']]));
+  expect(result.selected).toEqual([]);
+  expect(result.actions[0]).toMatchObject({ action: 'remove', mod: 'source' });
 });
 
 it('removes an unambiguous mod responsible for a failed mixin', async () => {
