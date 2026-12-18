@@ -29,10 +29,12 @@ AI mode sends the theme to OpenRouter. `openrouter/free` routes to available fre
 
 Preview the search phrases without creating a pack with `packcrafter test theme "a peaceful life in a magical forest"`. Add `--theme-search classic` to preview classic search, or run `packcrafter test theme` without a description to enter one interactively. AI results can vary between requests.
 
-Packs and diagnostic reports are saved in `output/generated/` in your current directory. PackCrafter checks compatibility and attempts to launch a dedicated server, repairing some failures automatically. Use a pack when its report says `passed`. The server check does not verify client-only mods or rendering.
+Generated packs are saved in `output/packs/`, diagnostic reports in `output/reports/`, logs in `output/logs/`, in your current directory. Temporary server launch workspaces are removed after each attempt. The output folder is gitignored. Use `--output` to choose a different parent directory. Packs are named `<theme>-<Minecraft version>-packcrafter-ai.mrpack`; if a pack with that name already exists, the new pack is placed in a separate generation folder. The command prints the full pack path when it succeeds. PackCrafter checks compatibility and attempts to launch a dedicated server, repairing some failures automatically. Use a pack when its report says `passed`. The server check does not verify client-only mods or rendering.
 ## Additional Info & Future Plans
 
 Packcrafter.ai uses Modrinth's .mrpack as an output.
+
+Generated packs include the PackCrafter box image as `overrides/icon.png`. Whether it appears as the pack icon depends on the launcher.
 [Prism Launcher](https://prismlauncher.org) is recommended for installing and using these modpacks!
 
 ## Contributing

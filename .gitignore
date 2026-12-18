@@ -29,7 +29,7 @@ logs/
 *.log
 npm-debug.log*
 
-# Generated packs (temporary)
+# Generated packs, reports, logs, and launch workspaces
 output/
 *.mrpack
 /archive/

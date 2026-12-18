@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1
+
+- Organize generated packs, reports, and logs under separate folders in `output/`.
+- Remove temporary server launch workspaces after each attempt to save disk space.
+- Show a concise success or failure message with file locations, and save generation progress to a log.
+- Give generated packs theme-based names and include the PackCrafter box image as `overrides/icon.png` (icon display depends on the launcher).
+
 ## v0.2.0 alpha
 
 PackCrafter can now use AI to understand your modpack idea and search for related mods. This is an early release, so results and compatibility can still vary.
