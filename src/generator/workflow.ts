@@ -48,12 +48,21 @@ export interface GenerationWorkflowResult {
   readonly themeSearch?: ThemeSearch;
 }
 
+export function packName(specification: GenerationSpecification): string {
+  const theme = specification.intent.normalizedTheme
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '') || 'theme';
+  return `${theme}-${specification.platform.minecraftVersion}-packcrafter-ai`;
+}
+
 function makeManifest(specification: GenerationSpecification, candidates: readonly ModrinthCatalogCandidate[]): ModrinthPackManifest {
   return Object.freeze({
     formatVersion: 1,
     game: 'minecraft',
     versionId: `packcrafter-${Date.now()}`,
-    name: `PackCrafter: ${specification.intent.normalizedTheme.slice(0, 80)}`,
+    name: packName(specification),
     summary: `Generated for: ${specification.intent.originalTheme}`,
     files: Object.freeze(candidates.map(({ version }) => Object.freeze({
       path: `mods/${version.file.filename}`,
@@ -69,10 +78,10 @@ function makeManifest(specification: GenerationSpecification, candidates: readon
   });
 }
 
-async function writeMrpack(destination: string, manifest: ModrinthPackManifest): Promise<void> {
-  const temporary = `${destination}.partial`;
-  await fs.promises.rm(temporary, { force: true });
+export async function writeMrpack(destination: string, manifest: ModrinthPackManifest): Promise<void> {
+  const temporary = `${destination}.${randomUUID()}.partial`;
   try {
+    const icon = await fs.promises.readFile(path.join(__dirname, '../../assets/packcrafter-box.png'));
     await new Promise<void>((resolve, reject) => {
       const output = fs.createWriteStream(temporary, { flags: 'wx' });
       const archive = archiver('zip', { zlib: { level: 9 } });
@@ -81,9 +90,12 @@ async function writeMrpack(destination: string, manifest: ModrinthPackManifest):
       archive.once('error', reject);
       archive.pipe(output);
       archive.append(JSON.stringify(manifest, null, 2), { name: 'modrinth.index.json' });
+      archive.append(icon, { name: 'overrides/icon.png' });
       void archive.finalize().catch(reject);
     });
-    await fs.promises.rename(temporary, destination);
+    // Linking fails if the destination exists, so concurrent runs cannot overwrite a pack.
+    await fs.promises.link(temporary, destination);
+    await fs.promises.rm(temporary);
   } catch (error) {
     await fs.promises.rm(temporary, { force: true });
     throw error;
@@ -96,10 +108,14 @@ export async function generateModrinthPack(
 ): Promise<GenerationWorkflowResult> {
   const catalog = options.catalog ?? new ModrinthCatalog();
   const outputDirectory = path.resolve(options.outputDirectory);
-  await fs.promises.mkdir(outputDirectory, { recursive: true });
+  const packsDirectory = path.join(outputDirectory, 'packs');
+  const reportsDirectory = path.join(outputDirectory, 'reports');
+  const logsDirectory = path.join(outputDirectory, 'logs');
+  const workspacesDirectory = path.join(outputDirectory, 'workspaces');
+  await Promise.all([packsDirectory, reportsDirectory, logsDirectory, workspacesDirectory].map((directory) => fs.promises.mkdir(directory, { recursive: true })));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const base = `packcrafter-${stamp}-${randomUUID().slice(0, 8)}`;
-  const reportPath = path.join(outputDirectory, `${base}.report.json`);
+  const reportPath = path.join(reportsDirectory, `${base}.report.json`);
   let stage = 'catalog search';
   let themeSearch: GenerationWorkflowResult['themeSearch'];
   const progress = (message: string): void => options.onProgress?.(message);
@@ -172,7 +188,8 @@ export async function generateModrinthPack(
       return result;
     }
 
-    const artifactPath = path.join(outputDirectory, `${base}.mrpack`);
+    const artifactFilename = `${packName(specification)}.mrpack`;
+    let artifactPath = path.join(packsDirectory, artifactFilename);
     let launch: LaunchProof | undefined;
     let launchError: string | undefined;
     let logPath: string | undefined;
@@ -187,73 +204,99 @@ export async function generateModrinthPack(
       const crashingProjects = new Map<string, number>();
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         progress(`Launching Fabric server (attempt ${attempt}/${maxAttempts}); this can take several minutes...`);
+        const workspaceDirectory = path.join(workspacesDirectory, `${base}-launch-${attempt}`);
+        let preserveWorkspace = false;
         try {
-          launch = await prepareAndLaunchFabricServer({ proofInput,
-            workspaceDirectory: path.join(outputDirectory, `${base}-launch-${attempt}`), javaCommand: options.javaCommand, downloadCache });
-        } catch (error) {
-          launchError = error instanceof Error ? error.message : String(error);
-          break;
-        }
-        logPath = path.join(outputDirectory, `${base}.attempt-${attempt}.server.log`);
-        await fs.promises.writeFile(logPath, launch.logTail, { flag: 'wx' });
-        const record: { launch: LaunchProof; logPath: string; repairs: readonly RepairAction[] } = { launch, logPath, repairs: [] };
-        attempts.push(record);
-        if (launch.passed || attempt === maxAttempts) break;
-        progress('Checking the launch failure for possible repairs...');
-        let repair: Awaited<ReturnType<typeof repairFromFabricLog>>;
-        try {
-          const runtimeIds = new Map<string, string>();
-          if (launch.logTail.includes('Mod resolution failed') || launch.logTail.includes('which is missing!') || launch.logTail.includes('Mixin')) {
-            const workspace = path.join(outputDirectory, `${base}-launch-${attempt}`, 'mods');
-            for (const candidate of selected) {
-              if (candidate.version.side.server === 'unsupported') continue;
-              try {
-                const id = await readFabricModId(path.join(workspace, candidate.version.file.filename));
-                if (id) runtimeIds.set(candidate.version.versionId, id);
-              } catch {
-                // Fabric's log and other selected files can still identify the mod.
+          try {
+            launch = await prepareAndLaunchFabricServer({ proofInput,
+              workspaceDirectory, javaCommand: options.javaCommand, downloadCache });
+          } catch (error) {
+            launchError = error instanceof Error ? error.message : String(error);
+            break;
+          } finally {
+            // Minecraft writes its own logs inside the server workspace. Keep them with the captured output.
+            try {
+              await fs.promises.rename(path.join(workspaceDirectory, 'logs'), path.join(logsDirectory, `${base}-launch-${attempt}`));
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+                preserveWorkspace = true;
+                throw error;
               }
             }
           }
-          repair = await repairFromFabricLog(launch.logTail, selected, catalog, specification, candidates, seen, runtimeIds, baselineProjectIds, crashingProjects);
-        } catch (error) {
-          launchError = `Could not look up suggested repairs: ${error instanceof Error ? error.message : String(error)}`;
-          break;
+          logPath = path.join(logsDirectory, `${base}.attempt-${attempt}.server.log`);
+          await fs.promises.writeFile(logPath, launch.logTail, { flag: 'wx' });
+          const record: { launch: LaunchProof; logPath: string; repairs: readonly RepairAction[] } = { launch, logPath, repairs: [] };
+          attempts.push(record);
+          if (launch.passed || attempt === maxAttempts) break;
+          progress('Checking the launch failure for possible repairs...');
+          let repair: Awaited<ReturnType<typeof repairFromFabricLog>>;
+          try {
+            const runtimeIds = new Map<string, string>();
+            if (launch.logTail.includes('Mod resolution failed') || launch.logTail.includes('which is missing!') || launch.logTail.includes('Mixin')) {
+              const workspace = path.join(workspaceDirectory, 'mods');
+              for (const candidate of selected) {
+                if (candidate.version.side.server === 'unsupported') continue;
+                try {
+                  const id = await readFabricModId(path.join(workspace, candidate.version.file.filename));
+                  if (id) runtimeIds.set(candidate.version.versionId, id);
+                } catch {
+                  // Fabric's log and other selected files can still identify the mod.
+                }
+              }
+            }
+            repair = await repairFromFabricLog(launch.logTail, selected, catalog, specification, candidates, seen, runtimeIds, baselineProjectIds, crashingProjects);
+          } catch (error) {
+            launchError = `Could not look up suggested repairs: ${error instanceof Error ? error.message : String(error)}`;
+            break;
+          }
+          if (!repair.actions.length) {
+            launchError = 'No further supported repair could be identified from the launch log.';
+            break;
+          }
+          const removedBaseline = [...baselineProjectIds].filter((id) => !repair.selected.some((item) => item.version.projectId === id));
+          if (removedBaseline.length) {
+            launchError = `Repair would remove required baseline mod(s): ${selected.filter((item) => removedBaseline.includes(item.version.projectId)).map((item) => item.project.slug).join(', ')}.`;
+            break;
+          }
+          const nextFingerprint = fingerprint(repair.selected);
+          if (seen.has(nextFingerprint)) {
+            launchError = 'Repair would repeat a previously tested mod combination.';
+            break;
+          }
+          const repairedManifest = makeManifest(specification, repair.selected);
+          const repairedInput: PackProofInput = { specification, manifest: repairedManifest, versions: repair.selected.map(({ version }) => version), allowCatalogVersionOverrides: true, allowBelowMinimum: true };
+          const repairedCompatibility = validatePackCompatibility(repairedInput);
+          if (!repairedCompatibility.passed) {
+            launchError = `Suggested repairs could not be applied safely: ${repairedCompatibility.findings.map((finding) => finding.message).join(' ')}`;
+            break;
+          }
+          record.repairs = repair.actions;
+          seen.add(nextFingerprint);
+          selected = repair.selected;
+          manifest = repairedManifest;
+          proofInput = repairedInput;
+          compatibility = repairedCompatibility;
+        } finally {
+          if (!preserveWorkspace) await fs.promises.rm(workspaceDirectory, { recursive: true, force: true });
         }
-        if (!repair.actions.length) {
-          launchError = 'No further supported repair could be identified from the launch log.';
-          break;
-        }
-        const removedBaseline = [...baselineProjectIds].filter((id) => !repair.selected.some((item) => item.version.projectId === id));
-        if (removedBaseline.length) {
-          launchError = `Repair would remove required baseline mod(s): ${selected.filter((item) => removedBaseline.includes(item.version.projectId)).map((item) => item.project.slug).join(', ')}.`;
-          break;
-        }
-        const nextFingerprint = fingerprint(repair.selected);
-        if (seen.has(nextFingerprint)) {
-          launchError = 'Repair would repeat a previously tested mod combination.';
-          break;
-        }
-        const repairedManifest = makeManifest(specification, repair.selected);
-        const repairedInput: PackProofInput = { specification, manifest: repairedManifest, versions: repair.selected.map(({ version }) => version), allowCatalogVersionOverrides: true, allowBelowMinimum: true };
-        const repairedCompatibility = validatePackCompatibility(repairedInput);
-        if (!repairedCompatibility.passed) {
-          launchError = `Suggested repairs could not be applied safely: ${repairedCompatibility.findings.map((finding) => finding.message).join(' ')}`;
-          break;
-        }
-        record.repairs = repair.actions;
-        seen.add(nextFingerprint);
-        selected = repair.selected;
-        manifest = repairedManifest;
-        proofInput = repairedInput;
-        compatibility = repairedCompatibility;
       }
     }
     const status = launch
       ? (launch.passed ? 'passed' : 'launch-failed')
       : options.runLaunchProof === false ? 'launch-not-run' : 'launch-failed';
     stage = status === 'passed' || status === 'launch-not-run' ? 'artifact creation' : 'server launch';
-    if (status === 'passed' || status === 'launch-not-run') await writeMrpack(artifactPath, manifest);
+    if (status === 'passed' || status === 'launch-not-run') {
+      try {
+        await writeMrpack(artifactPath, manifest);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+        const artifactDirectory = path.join(packsDirectory, base);
+        await fs.promises.mkdir(artifactDirectory, { recursive: true });
+        artifactPath = path.join(artifactDirectory, artifactFilename);
+        await writeMrpack(artifactPath, manifest);
+      }
+    }
     const result: GenerationWorkflowResult = {
       status, ...(status === 'passed' || status === 'launch-not-run' ? { artifactPath } : {}), reportPath, selection: { ...selectionSummary, count: selected.length }, compatibility, themeSearch,
       ...(attempts.length ? { attempts } : {}),
