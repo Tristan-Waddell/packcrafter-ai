@@ -4,16 +4,17 @@ import { randomUUID } from 'crypto';
 import archiver from 'archiver';
 import type { GenerationSpecification } from './contract';
 import { ModrinthCatalog, type ModrinthCatalogCandidate } from './catalog/modrinth';
-import { solveModrinthSelection, type SelectionRejection } from './solver/selectionSolver';
+import { DEFAULT_MINIMUM_DOWNLOADS, rankUniqueCandidateProjects, solveModrinthSelection, type SelectionRejection } from './solver/selectionSolver';
 import { validatePackCompatibility } from './validation/compatibilityValidator';
 import type { ModrinthPackManifest, PackProofInput } from './validation/types';
 import { prepareAndLaunchFabricServer } from './launch/fabricServerHarness';
 import type { LaunchProof } from './launch/types';
 import { latestStableFabricLoader } from './launch/fabricLoader';
-import { repairFromFabricLog, type RepairAction } from './launch/repair';
+import { cascadeRemoveDependants, repairFromFabricLog, type RepairAction } from './launch/repair';
 import { BASELINE_MOD_SLUGS } from './baseline';
 import { readFabricModId } from './launch/fabricJar';
 import { planThemeSearch, type ThemeSearch } from './themeInterpreter';
+import { judgeModCandidates, type ModJudgeSummary } from './modJudge';
 
 export interface GenerationWorkflowOptions {
   readonly outputDirectory: string;
@@ -26,6 +27,8 @@ export interface GenerationWorkflowOptions {
   readonly themeSearch?: 'classic' | 'ai';
   readonly openRouterModel?: string;
   readonly openRouterApiKey?: string;
+  readonly minimumDownloads?: number;
+  readonly aiJudge?: boolean;
 }
 
 export interface GenerationWorkflowResult {
@@ -46,6 +49,7 @@ export interface GenerationWorkflowResult {
   readonly error?: string;
   readonly attempts?: readonly { readonly launch: LaunchProof; readonly logPath: string; readonly repairs: readonly RepairAction[] }[];
   readonly themeSearch?: ThemeSearch;
+  readonly modJudge?: ModJudgeSummary;
 }
 
 export function packName(specification: GenerationSpecification): string {
@@ -118,6 +122,7 @@ export async function generateModrinthPack(
   const reportPath = path.join(reportsDirectory, `${base}.report.json`);
   let stage = 'catalog search';
   let themeSearch: GenerationWorkflowResult['themeSearch'];
+  let modJudge: ModJudgeSummary | undefined;
   const progress = (message: string): void => options.onProgress?.(message);
 
   try {
@@ -146,11 +151,35 @@ export async function generateModrinthPack(
       : searchResults.flat();
     for (const candidate of [...baseline.flat(), ...searchCandidates]) byVersion.set(candidate.version.versionId, candidate);
     const candidates = [...byVersion.values()];
+    const minimumDownloads = options.minimumDownloads ?? DEFAULT_MINIMUM_DOWNLOADS;
+    const themeConcepts = themeSearch.mode === 'ai' ? [...themeSearch.queries.slice(1), ...(themeSearch.traits ?? [])] : undefined;
+    const baselineProjectIds = new Set(baseline.map((versions) => versions[0].version.projectId));
+
+    stage = 'AI mod curation';
+    const judgeEnabled = options.aiJudge !== false && options.themeSearch === 'ai';
+    const rankedUnique = judgeEnabled
+      ? rankUniqueCandidateProjects(specification, candidates, {
+        themeConcepts,
+        excludeProjectIds: baselineProjectIds,
+        minimumDownloads,
+      })
+      : [];
+    const judgeResult = await judgeModCandidates(specification.intent.normalizedTheme, rankedUnique, {
+      enabled: judgeEnabled,
+      apiKey: options.openRouterApiKey,
+      model: options.openRouterModel ?? themeSearch.model,
+      maxCandidates: Math.max(100, specification.modCount.target * 2),
+      onProgress: progress,
+    });
+    modJudge = judgeResult.summary;
+
     stage = 'dependency selection';
     progress(`Selecting mods and resolving dependencies from ${candidates.length} candidates...`);
     const selection = await solveModrinthSelection(specification, candidates, {
       requiredProjects: baseline,
-      ...(themeSearch.mode === 'ai' ? { themeConcepts: [...themeSearch.queries.slice(1), ...(themeSearch.traits ?? [])] } : {}),
+      minimumDownloads,
+      ...(themeConcepts ? { themeConcepts } : {}),
+      ...(judgeResult.judgments.size > 0 ? { judgeScores: judgeResult.judgments } : {}),
       resolveDependency: {
         resolve: (dependency) => catalog.resolveDependency(dependency, specification),
       },
@@ -167,7 +196,7 @@ export async function generateModrinthPack(
       const result: GenerationWorkflowResult = {
         status: 'unsatisfiable',
         reportPath,
-        selection: selectionSummary, themeSearch,
+        selection: selectionSummary, themeSearch, ...(modJudge ? { modJudge } : {}),
       };
       await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, ...result }, null, 2)}\n`, { flag: 'wx' });
       return result;
@@ -176,13 +205,12 @@ export async function generateModrinthPack(
     stage = 'compatibility validation';
     progress(`Checking compatibility of ${selection.count} selected mods...`);
     let selected = [...selection.selected];
-    const baselineProjectIds = new Set(baseline.map((versions) => versions[0].version.projectId));
     let manifest = makeManifest(specification, selected);
     let proofInput: PackProofInput = { specification, manifest, versions: selected.map(({ version }) => version) };
     let compatibility = validatePackCompatibility(proofInput);
     if (!compatibility.passed) {
       const result: GenerationWorkflowResult = {
-        status: 'validation-failed', reportPath, selection: selectionSummary, compatibility, themeSearch,
+        status: 'validation-failed', reportPath, selection: selectionSummary, compatibility, themeSearch, ...(modJudge ? { modJudge } : {}),
       };
       await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, ...result }, null, 2)}\n`, { flag: 'wx' });
       return result;
@@ -233,16 +261,14 @@ export async function generateModrinthPack(
           let repair: Awaited<ReturnType<typeof repairFromFabricLog>>;
           try {
             const runtimeIds = new Map<string, string>();
-            if (launch.logTail.includes('Mod resolution failed') || launch.logTail.includes('which is missing!') || launch.logTail.includes('Mixin')) {
-              const workspace = path.join(workspaceDirectory, 'mods');
-              for (const candidate of selected) {
-                if (candidate.version.side.server === 'unsupported') continue;
-                try {
-                  const id = await readFabricModId(path.join(workspace, candidate.version.file.filename));
-                  if (id) runtimeIds.set(candidate.version.versionId, id);
-                } catch {
-                  // Fabric's log and other selected files can still identify the mod.
-                }
+            const workspace = path.join(workspaceDirectory, 'mods');
+            for (const candidate of selected) {
+              if (candidate.version.side.server === 'unsupported') continue;
+              try {
+                const id = await readFabricModId(path.join(workspace, candidate.version.file.filename));
+                if (id) runtimeIds.set(candidate.version.versionId, id);
+              } catch {
+                // Fabric's log and other selected files can still identify the mod.
               }
             }
             repair = await repairFromFabricLog(launch.logTail, selected, catalog, specification, candidates, seen, runtimeIds, baselineProjectIds, crashingProjects);
@@ -254,26 +280,72 @@ export async function generateModrinthPack(
             launchError = 'No further supported repair could be identified from the launch log.';
             break;
           }
-          const removedBaseline = [...baselineProjectIds].filter((id) => !repair.selected.some((item) => item.version.projectId === id));
+          let nextSelected = repair.selected;
+          let nextActions = repair.actions;
+          let repairedManifest = makeManifest(specification, nextSelected);
+          let repairedInput: PackProofInput = { specification, manifest: repairedManifest, versions: nextSelected.map(({ version }) => version), allowCatalogVersionOverrides: true, allowBelowMinimum: true };
+          let repairedCompatibility = validatePackCompatibility(repairedInput);
+          if (!repairedCompatibility.passed && repair.actions.some((action) => action.action === 'replace' || action.action === 'install')) {
+            // Fall back to removing non-baseline mods whose replacement or repair broke compatibility.
+            const faultySubjects = new Set(
+              repairedCompatibility.findings
+                .filter((finding) => finding.severity === 'error' && finding.subject)
+                .map((finding) => finding.subject!.toLowerCase()),
+            );
+            const replacedMods = new Set(
+              repair.actions
+                .filter((action) => action.action === 'replace')
+                .map((action) => action.mod.toLowerCase()),
+            );
+            const fallbackSelected = [...selected];
+            const fallbackActions: RepairAction[] = [];
+            for (const candidate of [...fallbackSelected]) {
+              if (baselineProjectIds.has(candidate.version.projectId)) continue;
+              const slug = candidate.project.slug.toLowerCase();
+              if (!faultySubjects.has(slug) && !replacedMods.has(slug)) continue;
+              fallbackSelected.splice(fallbackSelected.indexOf(candidate), 1);
+              fallbackActions.push({
+                mod: candidate.project.slug,
+                action: 'remove',
+                versionId: candidate.version.versionId,
+                reason: 'Replacement repair failed compatibility validation.',
+              });
+            }
+            if (fallbackActions.length > 0) {
+              cascadeRemoveDependants(fallbackSelected, selected, baselineProjectIds, fallbackActions);
+              const fallbackFingerprint = fingerprint(fallbackSelected);
+              const fallbackBaselineMissing = [...baselineProjectIds].some((id) => !fallbackSelected.some((item) => item.version.projectId === id));
+              if (!fallbackBaselineMissing && !seen.has(fallbackFingerprint)) {
+                const candidateManifest = makeManifest(specification, fallbackSelected);
+                const candidateInput: PackProofInput = { specification, manifest: candidateManifest, versions: fallbackSelected.map(({ version }) => version), allowCatalogVersionOverrides: true, allowBelowMinimum: true };
+                const candidateCompat = validatePackCompatibility(candidateInput);
+                if (candidateCompat.passed) {
+                  nextSelected = fallbackSelected;
+                  nextActions = fallbackActions;
+                  repairedManifest = candidateManifest;
+                  repairedInput = candidateInput;
+                  repairedCompatibility = candidateCompat;
+                }
+              }
+            }
+          }
+          const removedBaseline = [...baselineProjectIds].filter((id) => !nextSelected.some((item) => item.version.projectId === id));
           if (removedBaseline.length) {
             launchError = `Repair would remove required baseline mod(s): ${selected.filter((item) => removedBaseline.includes(item.version.projectId)).map((item) => item.project.slug).join(', ')}.`;
             break;
           }
-          const nextFingerprint = fingerprint(repair.selected);
+          const nextFingerprint = fingerprint(nextSelected);
           if (seen.has(nextFingerprint)) {
             launchError = 'Repair would repeat a previously tested mod combination.';
             break;
           }
-          const repairedManifest = makeManifest(specification, repair.selected);
-          const repairedInput: PackProofInput = { specification, manifest: repairedManifest, versions: repair.selected.map(({ version }) => version), allowCatalogVersionOverrides: true, allowBelowMinimum: true };
-          const repairedCompatibility = validatePackCompatibility(repairedInput);
           if (!repairedCompatibility.passed) {
             launchError = `Suggested repairs could not be applied safely: ${repairedCompatibility.findings.map((finding) => finding.message).join(' ')}`;
             break;
           }
-          record.repairs = repair.actions;
+          record.repairs = nextActions;
           seen.add(nextFingerprint);
-          selected = repair.selected;
+          selected = nextSelected;
           manifest = repairedManifest;
           proofInput = repairedInput;
           compatibility = repairedCompatibility;
@@ -299,6 +371,7 @@ export async function generateModrinthPack(
     }
     const result: GenerationWorkflowResult = {
       status, ...(status === 'passed' || status === 'launch-not-run' ? { artifactPath } : {}), reportPath, selection: { ...selectionSummary, count: selected.length }, compatibility, themeSearch,
+      ...(modJudge ? { modJudge } : {}),
       ...(attempts.length ? { attempts } : {}),
       ...(launch ? { launch } : {}),
       ...(logPath ? { logPath } : {}),
@@ -312,7 +385,7 @@ export async function generateModrinthPack(
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const result: GenerationWorkflowResult = { status: 'validation-failed', reportPath, stage, error: message, ...(themeSearch ? { themeSearch } : {}) };
+    const result: GenerationWorkflowResult = { status: 'validation-failed', reportPath, stage, error: message, ...(themeSearch ? { themeSearch } : {}), ...(modJudge ? { modJudge } : {}) };
     await fs.promises.writeFile(reportPath, `${JSON.stringify({ specification, ...result, stack: error instanceof Error ? error.stack : undefined }, null, 2)}\n`, { flag: 'wx' });
     return result;
   }

@@ -180,8 +180,12 @@ function parseCandidate(
     }
     return file;
   });
-  const file = files.find((candidate) => candidate.primary === true)
-    ?? (files.length === 1 ? files[0] : undefined);
+  const nonDevJar = (candidate: Record<string, unknown>): boolean => typeof candidate.filename === 'string'
+    && candidate.filename.toLowerCase().endsWith('.jar')
+    && !/(?:^|[-_.])(dev|sources|javadoc)\.jar$/i.test(candidate.filename);
+  const nonDevJars = files.filter(nonDevJar);
+  const file = nonDevJars.find((candidate) => candidate.primary === true)
+    ?? (nonDevJars.length === 1 ? nonDevJars[0] : undefined);
   if (!file || !isRecord(file.hashes)) return null;
 
   const url = requiredString(file, 'url');
@@ -314,7 +318,13 @@ export class ModrinthCatalog {
       versionsUrl.searchParams.set('loaders', JSON.stringify([specification.platform.loader]));
       versionsUrl.searchParams.set('game_versions', JSON.stringify([specification.platform.minecraftVersion]));
       versionsUrl.searchParams.set('include_changelog', 'false');
-      const rawVersions = await this.getJson(versionsUrl);
+      let rawVersions: unknown;
+      try {
+        rawVersions = await this.getJson(versionsUrl);
+      } catch (error) {
+        if (error instanceof ModrinthCatalogError && error.message.includes('HTTP 404')) return [];
+        throw error;
+      }
       if (!Array.isArray(rawVersions)) {
         throw new ModrinthCatalogError(`Modrinth returned an invalid version list for ${project.slug}.`);
       }
@@ -333,21 +343,27 @@ export class ModrinthCatalog {
   ): Promise<ModrinthCatalogCandidate | null> {
     if (!dependency.versionId && !dependency.projectId) return null;
     let rawVersions: unknown[];
-    if (dependency.versionId) {
-      const rawVersion = await this.getJson(
-        new URL(`${this.baseUrl}/version/${encodeURIComponent(dependency.versionId)}`),
-      );
-      rawVersions = [rawVersion];
-    } else {
-      const url = new URL(`${this.baseUrl}/project/${encodeURIComponent(dependency.projectId!)}/version`);
-      url.searchParams.set('loaders', JSON.stringify([specification.platform.loader]));
-      url.searchParams.set('game_versions', JSON.stringify([specification.platform.minecraftVersion]));
-      url.searchParams.set('include_changelog', 'false');
-      const response = await this.getJson(url);
-      if (!Array.isArray(response)) {
-        throw new ModrinthCatalogError(`Modrinth returned an invalid dependency version list for ${dependency.projectId}.`);
+    try {
+      if (dependency.versionId) {
+        const rawVersion = await this.getJson(
+          new URL(`${this.baseUrl}/version/${encodeURIComponent(dependency.versionId)}`),
+        );
+        rawVersions = [rawVersion];
+      } else {
+        const url = new URL(`${this.baseUrl}/project/${encodeURIComponent(dependency.projectId!)}/version`);
+        url.searchParams.set('loaders', JSON.stringify([specification.platform.loader]));
+        url.searchParams.set('game_versions', JSON.stringify([specification.platform.minecraftVersion]));
+        url.searchParams.set('include_changelog', 'false');
+        const response = await this.getJson(url);
+        if (!Array.isArray(response)) {
+          throw new ModrinthCatalogError(`Modrinth returned an invalid dependency version list for ${dependency.projectId}.`);
+        }
+        rawVersions = response;
       }
-      rawVersions = response;
+    } catch (error) {
+      // A required dependency may point to a deleted or unlisted Modrinth project/version.
+      if (error instanceof ModrinthCatalogError && error.message.includes('HTTP 404')) return null;
+      throw error;
     }
 
     const matchingRawVersions = rawVersions.filter((value) => {
@@ -362,9 +378,15 @@ export class ModrinthCatalog {
         ? matchingRawVersions[0].project_id
         : null);
     if (!projectId) return null;
-    const project = parseProject(await this.getJson(
-      new URL(`${this.baseUrl}/project/${encodeURIComponent(projectId)}`),
-    ));
+    let project: ProjectRecord;
+    try {
+      project = parseProject(await this.getJson(
+        new URL(`${this.baseUrl}/project/${encodeURIComponent(projectId)}`),
+      ));
+    } catch (error) {
+      if (error instanceof ModrinthCatalogError && error.message.includes('HTTP 404')) return null;
+      throw error;
+    }
 
     const candidates = matchingRawVersions
       .map((version) => parseCandidate(project, version, specification))

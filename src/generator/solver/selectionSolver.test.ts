@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createGenerationSpecification } from '../contract';
 import type { ModrinthCatalogCandidate } from '../catalog/modrinth';
 import { solveModrinthSelection } from './selectionSolver';
+import type { ModJudgment } from '../modJudge';
 import type { VersionDependency } from '../validation/types';
 
 const specification = createGenerationSpecification({ theme: 'cozy technology', targetModCount: 20 });
@@ -131,5 +132,56 @@ describe('solveModrinthSelection', () => {
     expect(result.status).toBe('unsatisfiable');
     expect(result.selected.some((item) => item.version.projectId === 'root')).toBe(false);
     expect(result.rejections.some((rejection) => rejection.code === 'UNRESOLVED_DEPENDENCY')).toBe(true);
+  });
+
+  it('enforces minimumDownloads on root candidates while allowing required dependencies below the floor', async () => {
+    const withDownloads = (item: ModrinthCatalogCandidate, downloads: number): ModrinthCatalogCandidate => ({
+      ...item,
+      project: { ...item.project, downloads },
+    });
+    const popularRoot = withDownloads(candidate('popular-root', 'pop', [required('small-dep')]), 10_000);
+    const smallDep = withDownloads(candidate('small-dep', 'small-dep'), 400);
+    const obscureRoot: ModrinthCatalogCandidate = {
+      ...withDownloads(candidate('obscure-junk', 'obscure'), 150),
+      project: { ...candidate('obscure-junk', 'obscure').project, title: 'cozy technology', downloads: 150 },
+    };
+    const fillers = Array.from({ length: 18 }, (_, index) => withDownloads(candidate(`fixture-${index}`, `f${index}`), 5_000));
+
+    const result = await solveModrinthSelection(specification, [obscureRoot, popularRoot, smallDep, ...fillers], {
+      minimumDownloads: 2500,
+    });
+
+    expect(result.passed).toBe(true);
+    expect(result.selected.map((item) => item.project.slug)).toContain('popular-root');
+    expect(result.selected.map((item) => item.project.slug)).toContain('small-dep');
+    expect(result.selected.map((item) => item.project.slug)).not.toContain('obscure-junk');
+    expect(result.rejections.some((r) => r.slug === 'obscure-junk' && r.code === 'LOW_DOWNLOADS')).toBe(true);
+  });
+
+  it('rejects score-0 AI-judged mods and prioritizes score-3 mods while allowing required deps', async () => {
+    const rejected = candidate('false-match', 'false-match');
+    const strong = candidate('strong-match', 'strong-match', [required('dep-mod')]);
+    const dep = candidate('dep-mod', 'dep-mod');
+    const weak = candidate('weak-match', 'weak-match');
+    const fillers = Array.from({ length: 19 }, (_, index) => candidate(`fixture-${index}`, `f${index}`));
+
+    const judgeScores = new Map<string, ModJudgment>([
+      ['false-match', { slug: 'false-match', score: 0, reason: 'False keyword match' }],
+      ['strong-match', { slug: 'strong-match', score: 3, reason: 'Core theme fit' }],
+      ['dep-mod', { slug: 'dep-mod', score: 0, reason: 'Library only' }],
+      ['weak-match', { slug: 'weak-match', score: 1, reason: 'Redundant' }],
+      ...fillers.map((item): [string, ModJudgment] => [item.project.slug, { slug: item.project.slug, score: 2 }]),
+    ]);
+
+    const result = await solveModrinthSelection(specification, [rejected, weak, ...fillers, strong, dep], {
+      judgeScores,
+    });
+
+    expect(result.passed).toBe(true);
+    expect(result.selected.map((item) => item.project.slug)).toContain('strong-match');
+    expect(result.selected.map((item) => item.project.slug)).toContain('dep-mod');
+    expect(result.selected.map((item) => item.project.slug)).not.toContain('false-match');
+    expect(result.selected.map((item) => item.project.slug)).not.toContain('weak-match');
+    expect(result.rejections.some((r) => r.slug === 'false-match' && r.code === 'AI_JUDGE_REJECTED')).toBe(true);
   });
 });

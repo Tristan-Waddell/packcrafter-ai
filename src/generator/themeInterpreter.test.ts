@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { interpretTheme } from './themeInterpreter';
+import { interpretTheme, planThemeSearch } from './themeInterpreter';
 
 it('requests and validates search concepts from OpenRouter', async () => {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ searchQueries: ['nature magic'], desiredTraits: ['peaceful'] }) } }] }), { status: 200 }));
@@ -27,4 +27,20 @@ it('reports an empty response clearly after a bounded retry', async () => {
 it('rejects malformed and oversized plans', async () => {
   const mock = async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ searchQueries: Array(6).fill('magic'), desiredTraits: [] }) } }] }));
   await expect(interpretTheme('forest', { apiKey: 'test-key', fetch: mock as typeof fetch })).rejects.toThrow();
+});
+
+it('filters stop words from classic queries and strips filler words from AI queries', async () => {
+  const classic = await planThemeSearch('cozy farming and cooking', { mode: 'classic' });
+  expect(classic.queries).toEqual(['cozy farming and cooking', 'cozy', 'farming', 'cooking']);
+  expect(classic.queries).not.toContain('and');
+
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify({ searchQueries: ['cozy farming Minecraft mods', 'cooking gameplay'], desiredTraits: ['warm'] }) } }],
+  }))));
+  try {
+    const ai = await planThemeSearch('cozy farming and cooking', { mode: 'ai', apiKey: 'test-key' });
+    expect(ai.queries).toEqual(['cozy farming and cooking', 'cozy farming', 'cooking', 'cozy', 'farming']);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

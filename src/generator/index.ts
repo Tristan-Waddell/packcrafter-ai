@@ -34,6 +34,8 @@ export type {
   SelectedModrinthVersion,
   VersionDependency,
 } from './validation/types';
+export { judgeModCandidates } from './modJudge';
+export type { JudgeCandidatesOptions, ModJudgeResult, ModJudgeSummary, ModJudgment } from './modJudge';
 export { classifyFabricServerLog } from './launch/logClassifier';
 export { runLaunchProcess } from './launch/processRunner';
 export type { LaunchFinding, LaunchProcessInput, LaunchProof } from './launch/types';

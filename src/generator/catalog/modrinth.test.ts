@@ -133,6 +133,40 @@ describe('ModrinthCatalog', () => {
     expect(String(fetchMock.mock.calls[2][0])).toContain('/version/v1234567');
   });
 
+  it('rejects -dev.jar primary files and falls back to non-dev JAR when available', async () => {
+    const devOnlyVersion = {
+      ...versionFixture,
+      id: 'v-dev-only',
+      files: [{ ...versionFixture.files[0], filename: 'broken-mod-1.0.0-dev.jar', primary: true }],
+    };
+    const mixedVersion = {
+      ...versionFixture,
+      id: 'v-mixed',
+      files: [
+        { ...versionFixture.files[0], filename: 'good-mod-1.0.0-dev.jar', primary: true },
+        { ...versionFixture.files[0], filename: 'good-mod-1.0.0.jar', primary: false },
+      ],
+    };
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/v2/project/fixture-mod') return jsonResponse(projectFixture);
+      if (url.pathname === '/v2/project/a1b2c3d4/version') return jsonResponse([devOnlyVersion, mixedVersion]);
+      throw new Error(`Unexpected fixture request: ${url.pathname}`);
+    });
+    const catalog = new ModrinthCatalog({ apiBaseUrl: 'https://fixture.invalid/v2', fetch: fetchMock });
+    const result = await catalog.projectVersions('fixture-mod', specification);
+    expect(result).toHaveLength(1);
+    expect(result[0].version.versionId).toBe('v-mixed');
+    expect(result[0].version.file.filename).toBe('good-mod-1.0.0.jar');
+  });
+
+  it('returns null instead of throwing when a required dependency project returns HTTP 404', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('Not Found', { status: 404 }));
+    const catalog = new ModrinthCatalog({ apiBaseUrl: 'https://fixture.invalid/v2', fetch: fetchMock });
+    await expect(catalog.resolveDependency({ projectId: 'deleted1', versionId: null, type: 'required' }, specification))
+      .resolves.toBeNull();
+  });
+
   it('rejects invalid search limits before making a request', async () => {
     const fetchMock = vi.fn<typeof fetch>();
     const catalog = new ModrinthCatalog({ fetch: fetchMock });

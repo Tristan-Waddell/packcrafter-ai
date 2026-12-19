@@ -5,7 +5,7 @@ import { validatePackCompatibility } from '../validation/compatibilityValidator'
 import type { ModrinthPackManifest, PackProofInput } from '../validation/types';
 import { runLaunchProcess } from './processRunner';
 import type { LaunchProof } from './types';
-import { readFabricModId } from './fabricJar';
+import { findRuntimeIncompatibility, readFabricJarMetadata } from './fabricJar';
 
 const FABRIC_INSTALLER_VERSION = '1.0.3';
 
@@ -106,17 +106,29 @@ export async function prepareAndLaunchFabricServer(
 
   const modIds = new Map<string, string>();
   const duplicateLines: string[] = [];
+  const runtimeIncompatibleLines: string[] = [];
   const metadataWarnings: string[] = [];
   for (const file of manifest.files) {
     if (file.env?.server === 'unsupported') continue;
     const jarPath = path.join(input.workspaceDirectory, file.path);
-    let id: string | undefined;
+    let metadata: Awaited<ReturnType<typeof readFabricJarMetadata>>;
     try {
-      id = await readFabricModId(jarPath);
+      metadata = await readFabricJarMetadata(jarPath);
     } catch (error) {
       metadataWarnings.push(`${file.path}: ${error instanceof Error ? error.message : String(error)}`);
       continue;
     }
+    const runtimeIssue = findRuntimeIncompatibility(metadata, {
+      javaMajor: 17,
+      minecraftVersion: manifest.dependencies.minecraft,
+    });
+    if (runtimeIssue) {
+      const label = metadata.id ?? path.basename(file.path, '.jar');
+      runtimeIncompatibleLines.push(`Incompatible Fabric metadata for ${label} (${file.path}): ${runtimeIssue}.`);
+      runtimeIncompatibleLines.push(` - Remove mod '${label}' (${label}) runtime-incompatible (${jarPath}).`);
+      continue;
+    }
+    const id = metadata.id;
     if (!id) continue;
     const previous = modIds.get(id);
     if (previous) {
@@ -126,12 +138,16 @@ export async function prepareAndLaunchFabricServer(
       modIds.set(id, file.path);
     }
   }
-  if (duplicateLines.length) {
+  if (duplicateLines.length || runtimeIncompatibleLines.length) {
+    const findings = [
+      ...(duplicateLines.length ? [{ code: 'DUPLICATE_FABRIC_MOD_ID', severity: 'error' as const, message: 'Multiple server JARs declare the same Fabric mod ID.' }] : []),
+      ...(runtimeIncompatibleLines.length ? [{ code: 'INCOMPATIBLE_RUNTIME_METADATA', severity: 'error' as const, message: 'One or more server JARs require an incompatible Java or Minecraft version.' }] : []),
+    ];
     return {
       gate: 'automated-launch-check', coverage: 'fabric-dedicated-server', milestone: 'fabric-dedicated-server-ready',
       passed: false, durationMs: 0, exitCode: null, signal: null, timedOut: false,
-      findings: [{ code: 'DUPLICATE_FABRIC_MOD_ID', severity: 'error', message: 'Multiple server JARs declare the same Fabric mod ID.' }],
-      logTail: `${duplicateLines.join('\n')}\n`,
+      findings,
+      logTail: `${[...duplicateLines, ...runtimeIncompatibleLines].join('\n')}\n`,
     };
   }
 
@@ -152,12 +168,13 @@ export async function prepareAndLaunchFabricServer(
     { flag: 'wx' },
   );
 
-  const maximumMemoryMb = input.maximumMemoryMb ?? 1536;
+  const maximumMemoryMb = input.maximumMemoryMb ?? Math.min(4096, Math.max(1536, 1024 + manifest.files.length * 36));
   const proof = await runLaunchProcess({
     command: input.javaCommand ?? 'java',
     args: [
-      `-Xms512M`,
+      '-Xms512M',
       `-Xmx${maximumMemoryMb}M`,
+      '-Djava.awt.headless=true',
       '-jar',
       launcherPath,
       'nogui',
