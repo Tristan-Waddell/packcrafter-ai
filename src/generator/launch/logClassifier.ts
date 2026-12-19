@@ -29,8 +29,23 @@ const FATAL_PATTERNS: readonly Readonly<{
   },
   {
     code: 'MIXIN_APPLICATION_FAILED',
-    pattern: /Mixin apply failed|MixinTransformerError|InvalidMixinException/i,
+    pattern: /Mixin apply failed|MixinTransformerError|InvalidMixinException|Error parsing or using Mixin config|MixinInitialisationError/i,
     message: 'A required Minecraft code transformation failed.',
+  },
+  {
+    code: 'DATAPACK_LOAD_FAILED',
+    pattern: /Failed to load datapacks|Failed to load registries due to above errors/i,
+    message: 'Minecraft failed while loading mod datapacks or worldgen registries.',
+  },
+  {
+    code: 'HEADLESS_GUI_FAILED',
+    pattern: /java\.awt\.HeadlessException/i,
+    message: 'A mod attempted to open a GUI window during headless server launch.',
+  },
+  {
+    code: 'OUT_OF_MEMORY',
+    pattern: /java\.lang\.OutOfMemoryError/i,
+    message: 'The Minecraft server ran out of JVM heap memory during launch.',
   },
 ]);
 

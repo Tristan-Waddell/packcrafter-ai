@@ -2,6 +2,10 @@ import type { GenerationSpecification } from '../contract';
 import { CURATED_CONFLICTS } from '../validation/curatedConflicts';
 import type { CuratedConflict, VersionDependency } from '../validation/types';
 import type { ModrinthCatalogCandidate } from '../catalog/modrinth';
+import { THEME_STOP_WORDS } from '../themeInterpreter';
+import type { ModJudgment } from '../modJudge';
+
+export const DEFAULT_MINIMUM_DOWNLOADS = 2500;
 
 export interface DependencyCandidateResolver {
   resolve(dependency: VersionDependency): Promise<ModrinthCatalogCandidate | null>;
@@ -14,7 +18,9 @@ export interface SelectionRejection {
     | 'VERSION_CONFLICT'
     | 'DECLARED_INCOMPATIBILITY'
     | 'CURATED_CONFLICT'
-    | 'COUNT_LIMIT';
+    | 'COUNT_LIMIT'
+    | 'LOW_DOWNLOADS'
+    | 'AI_JUDGE_REJECTED';
   readonly message: string;
   readonly related?: readonly string[];
 }
@@ -35,6 +41,8 @@ interface SelectionSolverOptions {
   readonly resolveDependency?: DependencyCandidateResolver;
   readonly curatedConflicts?: readonly CuratedConflict[];
   readonly requiredProjects?: readonly (readonly ModrinthCatalogCandidate[])[];
+  readonly minimumDownloads?: number;
+  readonly judgeScores?: ReadonlyMap<string, ModJudgment>;
 }
 
 interface ClosureResult {
@@ -120,6 +128,13 @@ function checkPair(
   return undefined;
 }
 
+function matchesThemeToken(words: ReadonlySet<string>, token: string): boolean {
+  if (words.has(token)) return true;
+  if (words.has(`${token}s`)) return true;
+  if (token.length > 3 && token.endsWith('s') && words.has(token.slice(0, -1))) return true;
+  return false;
+}
+
 function scoreCandidate(
   candidate: ModrinthCatalogCandidate,
   themeTokens: readonly string[],
@@ -130,12 +145,14 @@ function scoreCandidate(
     candidate.project.description,
     ...candidate.project.categories,
   ].join(' ').toLowerCase();
-  const matches = themeTokens.reduce((count, token) => count + (searchable.includes(token) ? 1 : 0), 0);
-  // Search-result order carries Modrinth's relevance ranking. The lexical match
-  // count adds a stable local signal; downloads are only a final tie-breaker.
-  return matches * 1_000_000_000
-    - inputOrder * 1_000_000
-    + Math.log10(Math.max(0, candidate.project.downloads) + 1);
+  const words = new Set(searchable.match(/[a-z0-9]+/g) ?? []);
+  const matches = themeTokens.reduce((count, token) => count + (matchesThemeToken(words, token) ? 1 : 0), 0);
+  // Cap lexical matches so keyword-stuffed descriptions cannot drown out popularity,
+  // Modrinth relevance order, and stable release preference.
+  return Math.min(matches, 4) * 100_000
+    - inputOrder * 1_500
+    + Math.log10(Math.max(1, candidate.project.downloads)) * 30_000
+    - releaseRank(candidate) * 40_000;
 }
 
 async function buildClosure(
@@ -210,6 +227,67 @@ async function buildClosure(
   return { selected: closure };
 }
 
+function judgeBonus(judgment: ModJudgment | undefined): number {
+  if (!judgment) return 0;
+  switch (judgment.score) {
+    case 3: return 900_000;
+    case 2: return 600_000;
+    case 1: return 100_000;
+    case 0: return -1_000_000;
+  }
+}
+
+function buildThemeTokens(
+  specification: GenerationSpecification,
+  themeConcepts?: readonly string[],
+): string[] {
+  const themeTokens = specification.intent.normalizedTheme
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 2 && !THEME_STOP_WORDS.has(token));
+  if (themeConcepts) {
+    for (const token of themeConcepts.flatMap((concept) => concept.toLowerCase().split(/[^a-z0-9]+/))) {
+      if (token.length > 2 && !THEME_STOP_WORDS.has(token) && !themeTokens.includes(token)) themeTokens.push(token);
+    }
+  }
+  return themeTokens;
+}
+
+/** Rank eligible non-baseline projects deterministically so the AI judge evaluates the strongest candidates first. */
+export function rankUniqueCandidateProjects(
+  specification: GenerationSpecification,
+  candidates: readonly ModrinthCatalogCandidate[],
+  options: {
+    readonly themeConcepts?: readonly string[];
+    readonly excludeProjectIds?: ReadonlySet<string>;
+    readonly minimumDownloads?: number;
+  } = {},
+): ModrinthCatalogCandidate[] {
+  const themeTokens = buildThemeTokens(specification, options.themeConcepts);
+  const minimumDownloads = options.minimumDownloads ?? 0;
+  const exclude = options.excludeProjectIds ?? new Set<string>();
+  const projectOrder = new Map<string, number>();
+  for (const candidate of candidates) {
+    if (!projectOrder.has(candidate.version.projectId)) {
+      projectOrder.set(candidate.version.projectId, projectOrder.size);
+    }
+  }
+  const bestByProject = new Map<string, { candidate: ModrinthCatalogCandidate; index: number; score: number }>();
+  candidates.forEach((candidate, index) => {
+    const projectId = candidate.version.projectId;
+    if (exclude.has(projectId)) return;
+    if (minimumDownloads > 0 && candidate.project.downloads < minimumDownloads) return;
+    const score = scoreCandidate(candidate, themeTokens, projectOrder.get(projectId) ?? 0);
+    const existing = bestByProject.get(projectId);
+    if (!existing || score > existing.score) {
+      bestByProject.set(projectId, { candidate, index, score });
+    }
+  });
+  return [...bestByProject.values()]
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((entry) => entry.candidate);
+}
+
 /**
  * Deterministic, atomic dependency-closure selection. A candidate is committed
  * only when its complete closure is compatible and remains under the hard cap.
@@ -222,18 +300,22 @@ export async function solveModrinthSelection(
   const selected = new Map<string, ModrinthCatalogCandidate>();
   const rejections: SelectionRejection[] = [];
   const rules = options.curatedConflicts ?? CURATED_CONFLICTS;
-  const themeTokens = specification.intent.normalizedTheme
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 2);
-  if (options.themeConcepts) {
-    for (const token of options.themeConcepts.flatMap((concept) => concept.toLowerCase().split(/[^a-z0-9]+/))) {
-      if (token.length > 2 && !themeTokens.includes(token)) themeTokens.push(token);
+  const themeTokens = buildThemeTokens(specification, options.themeConcepts);
+  const judgeScores = options.judgeScores;
+  const projectOrder = new Map<string, number>();
+  for (const candidate of candidates) {
+    if (!projectOrder.has(candidate.version.projectId)) {
+      projectOrder.set(candidate.version.projectId, projectOrder.size);
     }
   }
   const ranked = candidates
-    .map((candidate, index) => ({ candidate, score: scoreCandidate(candidate, themeTokens, index) }))
-    .sort((a, b) => b.score - a.score || a.candidate.version.versionId.localeCompare(b.candidate.version.versionId));
+    .map((candidate, index) => ({
+      candidate,
+      index,
+      score: scoreCandidate(candidate, themeTokens, projectOrder.get(candidate.version.projectId) ?? 0)
+        + judgeBonus(judgeScores?.get(candidate.project.slug)),
+    }))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
 
   let lastBaselineFailure: SelectionRejection | undefined;
   let baselineBranches = 0;
@@ -269,9 +351,41 @@ export async function solveModrinthSelection(
   }
   for (const [projectId, candidate] of baselineSelection) selected.set(projectId, candidate);
 
+  const minimumDownloads = options.minimumDownloads ?? 0;
+  const rejectedLowDownloadProjects = new Set<string>();
+  const rejectedJudgeProjects = new Set<string>();
+  if (judgeScores) {
+    for (const { candidate } of ranked) {
+      if (selected.has(candidate.version.projectId)) continue;
+      const judgment = judgeScores.get(candidate.project.slug);
+      if (judgment && judgment.score === 0 && !rejectedJudgeProjects.has(candidate.version.projectId)) {
+        rejectedJudgeProjects.add(candidate.version.projectId);
+        rejections.push(Object.freeze({
+          slug: candidate.project.slug,
+          code: 'AI_JUDGE_REJECTED',
+          message: judgment.reason
+            ? `${candidate.project.slug} rejected by AI judge: ${judgment.reason}.`
+            : `${candidate.project.slug} rejected by AI judge as off-theme or redundant.`,
+        }));
+      }
+    }
+  }
+
   for (const { candidate } of ranked) {
     if (selected.size >= specification.modCount.target) break;
     if (selected.has(candidate.version.projectId)) continue;
+    if (rejectedJudgeProjects.has(candidate.version.projectId)) continue;
+    if (minimumDownloads > 0 && candidate.project.downloads < minimumDownloads) {
+      if (!rejectedLowDownloadProjects.has(candidate.version.projectId)) {
+        rejectedLowDownloadProjects.add(candidate.version.projectId);
+        rejections.push(Object.freeze({
+          slug: candidate.project.slug,
+          code: 'LOW_DOWNLOADS',
+          message: `${candidate.project.slug} has ${candidate.project.downloads} downloads, below the minimum of ${minimumDownloads}.`,
+        }));
+      }
+      continue;
+    }
 
     const closure = await buildClosure(
       candidate,

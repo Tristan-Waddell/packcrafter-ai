@@ -165,3 +165,119 @@ it('extracts actionable Fabric suggestions without treating Java as a mod automa
     { action: 'install', id: 'architectury' }, { action: 'replace', id: 'geckolib' },
   ]);
 });
+
+it('removes mods requiring incompatible Java or Minecraft versions from Fabric logs', async () => {
+  const make = (slug: string, versionId: string): ModrinthCatalogCandidate => ({
+    project: { projectId: slug, slug },
+    version: { projectId: slug, versionId, file: { filename: `${slug}.jar` }, dependencies: [] },
+  } as unknown as ModrinthCatalogCandidate);
+  const masi = make('masi', 'v1');
+  const keep = make('keep', 'v2');
+  const log = "A potential solution has been determined:\n\t - Replace 'OpenJDK 64-Bit Server VM' (java) 17 with version 21 or later.\nMore details:\n\t - Mod 'Masi' (masi) 1.0.0 requires version 21 or later of 'OpenJDK 64-Bit Server VM' (java), but only the wrong version is present: 17!";
+  const spec = createGenerationSpecification({ theme: 'horror', targetModCount: 20 });
+  const result = await repairFromFabricLog(log, [masi, keep], {} as ModrinthCatalog, spec, [], new Set(), new Map([['v1', 'masi'], ['v2', 'keep']]));
+  expect(result.selected).toEqual([keep]);
+  expect(result.actions).toEqual([{ mod: 'masi', action: 'remove', versionId: 'v1', reason: 'Incompatible java requirement.' }]);
+});
+
+it('removes requiring mod when installing an undeclared dependency would exceed acceptedMaximum', async () => {
+  const make = (slug: string, versionId: string): ModrinthCatalogCandidate => ({
+    project: { projectId: slug, slug },
+    version: { projectId: slug, versionId, file: { filename: `${slug}.jar` }, dependencies: [], side: { server: 'optional' } },
+  } as unknown as ModrinthCatalogCandidate);
+  const spec = createGenerationSpecification({ theme: 'magic', targetModCount: 20 }); // acceptedMaximum = 22
+  const fillers = Array.from({ length: 21 }, (_, idx) => make(`mod-${idx}`, `v-${idx}`));
+  const hive = make('hivequeen', 'v-hive');
+  const log = " - Install hexal, version 0.3.1 or later.\n - Mod 'Hive Queen' (hivequeen) 1.0.2 requires version 0.3.1 or later of hexal, which is missing!";
+  const ids = new Map<string, string>([['v-hive', 'hivequeen']]);
+  const result = await repairFromFabricLog(log, [...fillers, hive], {} as ModrinthCatalog, spec, [], new Set(), ids);
+  expect(result.selected).toHaveLength(21);
+  expect(result.selected.some((item) => item.project.slug === 'hivequeen')).toBe(false);
+});
+
+it('removes leaf conflicting addon when version replacements are exhausted', async () => {
+  const create = {
+    project: { projectId: 'create', slug: 'create-fabric' },
+    version: { projectId: 'create', versionId: 'c1', versionNumber: '6.0.7', releaseType: 'release', dependencies: [], file: { filename: 'create.jar' } },
+  } as unknown as ModrinthCatalogCandidate;
+  const addon = {
+    project: { projectId: 'addon', slug: 'create-sandpaper-overhaul' },
+    version: { projectId: 'addon', versionId: 'a1', versionNumber: '1.6', releaseType: 'release', dependencies: [{ type: 'required', projectId: 'create', versionId: null }], file: { filename: 'create_so.jar' } },
+  } as unknown as ModrinthCatalogCandidate;
+  const catalog = { projectVersions: async () => [create] } as unknown as ModrinthCatalog;
+  const spec = createGenerationSpecification({ theme: 'industrial tech', targetModCount: 20 });
+  const log = " - Replace mod 'Create' (create) 6.0.7 with version 6.0.7 or later that is compatible with:\n\t - create_so 1.6\nMore details:\n\t - Mod 'Create' (create) 6.0.7 is incompatible with version 1.6 or earlier of mod 'Create: Sandpaper Overhaul' (create_so), yet a conflicting version is present: 1.6!";
+  const ids = new Map([['c1', 'create'], ['a1', 'create_so']]);
+  const result = await repairFromFabricLog(log, [create, addon], catalog, spec, [], new Set(), ids);
+  expect(result.selected).toEqual([create]);
+  expect(result.actions[0]).toMatchObject({ action: 'remove', mod: 'create-sandpaper-overhaul' });
+});
+
+it('removes mods failing Mixin config bootstrap, datapack registries, or bundled owo-sentinel headless errors', async () => {
+  const make = (slug: string, versionId: string): ModrinthCatalogCandidate => ({
+    project: { projectId: slug, slug },
+    version: { projectId: slug, versionId, file: { filename: `${slug}.jar` }, dependencies: [] },
+  } as unknown as ModrinthCatalogCandidate);
+  const spec = createGenerationSpecification({ theme: 'building', targetModCount: 20 });
+
+  const pale = make('pale-oak-building-materials', 'v1');
+  const mixinLog = 'Caused by: java.lang.RuntimeException: Error parsing or using Mixin config paleoak.mixins.json for mod paleoak\nCaused by: java.lang.IllegalArgumentException: The requested compatibility level JAVA_21 could not be set.';
+  const mixinRes = await repairFromFabricLog(mixinLog, [pale], {} as ModrinthCatalog, spec, [], new Set(), new Map([['v1', 'paleoak']]));
+  expect(mixinRes.selected).toEqual([]);
+
+  const biomes = make('biomes-addon', 'v2');
+  const datapackLog = 'Caused by: java.lang.RuntimeException: Unknown registry key in ResourceKey[minecraft:root / minecraft:worldgen/tree_decorator_type]: biomesaddon:mini_acacia\nFailed to load datapacks, can\'t proceed with server load.';
+  const dpRes = await repairFromFabricLog(datapackLog, [biomes], {} as ModrinthCatalog, spec, [], new Set(), new Map([['v2', 'biomesaddon']]));
+  expect(dpRes.selected).toEqual([]);
+
+  const stoney = make('stoneycore', 'v3');
+  const owoLog = '\t- stoneycore 1.0.0-rev7\n\t   |-- owo-sentinel 0.11.2+1.20\njava.awt.HeadlessException';
+  const owoRes = await repairFromFabricLog(owoLog, [stoney], {} as ModrinthCatalog, spec, [], new Set(), new Map([['v3', 'stoneycore']]));
+  expect(owoRes.selected).toEqual([]);
+});
+
+it('removes mods failing with UnsupportedClassVersionError and repairs Suppressed entrypoint failures together', async () => {
+  const make = (slug: string, versionId: string, filename: string): ModrinthCatalogCandidate => ({
+    project: { projectId: slug, slug },
+    version: { projectId: slug, versionId, file: { filename }, dependencies: [] },
+  } as unknown as ModrinthCatalogCandidate);
+  const spec = createGenerationSpecification({ theme: 'magic', targetModCount: 20 });
+  const sevenSeas = make('dungeons-arise-seven-seas', 'v1', 'seven-seas.jar');
+  const spellAddon = make('broken-spell-addon', 'v2', 'broken-spell-addon.jar');
+  const good = make('good-mod', 'v3', 'good.jar');
+  const log = [
+    "java.lang.RuntimeException: Could not execute entrypoint stage 'main' due to errors, provided by 'dungeons_arise_seven_seas' at 'net.aurelj.Main'!",
+    '\tSuppressed: java.lang.NoClassDefFoundError: net/spell_engine/api/item/ItemConfig',
+    '\t\tat example.SpellAddon.init(SpellAddon.java:10) ~[broken-spell-addon.jar:?]',
+    'Caused by: java.lang.UnsupportedClassVersionError: net/aurelj/Main has been compiled by a more recent version of the Java Runtime (class file version 65.0)',
+  ].join('\n');
+  const ids = new Map([['v1', 'dungeons_arise_seven_seas'], ['v2', 'broken_spell_addon'], ['v3', 'good_mod']]);
+  const res = await repairFromFabricLog(log, [sevenSeas, spellAddon, good], {} as ModrinthCatalog, spec, [], new Set(), ids);
+  expect(res.selected).toEqual([good]);
+  expect(res.actions.map((a) => a.mod)).toEqual(['dungeons-arise-seven-seas', 'broken-spell-addon']);
+});
+
+it('prioritizes failing Mixin author over target entrypoint mod and handles unbound registry errors', async () => {
+  const make = (slug: string, versionId: string, filename: string): ModrinthCatalogCandidate => ({
+    project: { projectId: slug, slug },
+    version: { projectId: slug, versionId, file: { filename }, dependencies: [] },
+  } as unknown as ModrinthCatalogCandidate);
+  const spec = createGenerationSpecification({ theme: 'industrial tech', targetModCount: 20 });
+
+  const techreborn = make('techreborn', 'tr1', 'TechReborn.jar');
+  const compat = make('techreborn-player-ability-lib-compat', 'c1', 'compat.jar');
+  const mixinEntryLog = [
+    "Could not execute entrypoint stage 'main' due to errors, provided by 'techreborn'!",
+    'Caused by: java.lang.RuntimeException: Mixin transformation failed',
+    '\tat techreborn.TechReborn.onInitialize(TechReborn.java:10) ~[TechReborn.jar:?]',
+    'Caused by: org.spongepowered.asm.mixin.throwables.MixinApplyError: Mixin [compat.mixins.json:ArmorMixin from mod techreborn-player-ability-lib-compat] from phase [DEFAULT] in config [compat.mixins.json] FAILED during APPLY',
+  ].join('\n');
+  const mixinRes = await repairFromFabricLog(mixinEntryLog, [techreborn, compat], {} as ModrinthCatalog, spec, [], new Set(), new Map([['tr1', 'techreborn'], ['c1', 'techreborn-player-ability-lib-compat']]));
+  expect(mixinRes.selected).toEqual([techreborn]);
+  expect(mixinRes.actions).toEqual([{ mod: 'techreborn-player-ability-lib-compat', action: 'remove', versionId: 'c1' }]);
+
+  const deeper = make('deeperdarker', 'd1', 'deeperdarker.jar');
+  const unboundLog = 'java.lang.IllegalStateException: Unbound values in registry ResourceKey[minecraft:root / minecraft:worldgen/biome]: [deeperdarker:blooming_caverns]\nFailed to load datapacks, can\'t proceed with server load.';
+  const unboundRes = await repairFromFabricLog(unboundLog, [deeper], {} as ModrinthCatalog, spec, [], new Set(), new Map([['d1', 'deeperdarker']]));
+  expect(unboundRes.selected).toEqual([]);
+});
